@@ -4,19 +4,19 @@ test('HTTP two-player room, class, ready, chat, route, plan, lock and reconnect'
  server.listen(0,'127.0.0.1');await once(server,'listening');const base='http://127.0.0.1:'+server.address().port;
  const call=async body=>{const res=await fetch(base+'/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return {status:res.status,...await res.json()};};
  try{
-  for(const url of ['/','/style.css','/expansion.js','/rules.js','/client.js'])assert.equal((await fetch(base+url)).status,200);
+  for(const url of ['/','/style.css','/expansion.js','/rebalance.js','/rules.js','/client.js'])assert.equal((await fetch(base+url)).status,200);
   const a=await call({action:'create',name:'Alice'}),room=a.state.id;
   const b=await call({action:'join',name:'Bob',room});assert.equal(b.status,200);
   const req=(p,action,extra={})=>call({room,token:p.token,action,...extra});
   assert.equal((await req(a,'start')).status,400);assert.equal((await req(b,'class',{classId:'warden'})).status,200);await req(b,'ready');
-  let s=(await req(a,'start',{difficulty:'abyss',seconds:45})).state;assert.equal(s.phase,'route');assert.equal(s.players[1].maxHp,96);
+  let s=(await req(a,'start',{difficulty:'abyss',seconds:45})).state;assert.equal(s.phase,'prepare');assert.equal(s.players[1].maxHp,96);await req(a,'choose',{seq:s.seq,choice:'ready'});s=(await req(b,'choose',{seq:s.seq,choice:'ready'})).state;assert.equal(s.phase,'route');
   await req(a,'chat',{message:'<script>alert(1)</script> 作戦会議'});let bs=(await req(b,'state')).state;assert.equal(bs.chat[0].name,'Alice');
   const opt=s.options[0].id;await req(a,'choose',{seq:s.seq,choice:opt});s=(await req(b,'choose',{seq:s.seq,choice:opt})).state;assert.equal(s.phase,'combat');
   assert.equal((await req(a,'plan',{seq:s.seq,plan:{skill:'mend',target:b.state.me}})).status,400);
   const target=s.enemies[0].id;
-  await req(a,'plan',{seq:s.seq,plan:{skill:'crush',target}});bs=(await req(b,'state')).state;assert.equal(bs.players[0].plan.skill,'crush');
+  await req(a,'plan',{seq:s.seq,plan:{skill:'strike',target}});bs=(await req(b,'state')).state;assert.equal(bs.players[0].plan.skill,'strike');
   await req(a,'lock',{seq:s.seq});bs=(await req(b,'state')).state;assert.equal(bs.players[0].locked,true);assert.equal(bs.seq,s.seq);
-  await req(b,'plan',{seq:s.seq,plan:{skill:'judgment',target}});s=(await req(b,'lock',{seq:s.seq})).state;assert.ok(s.turn>=2||s.phase==='reward');
+  await req(b,'plan',{seq:s.seq,plan:{skill:'strike',target}});s=(await req(b,'lock',{seq:s.seq})).state;assert.ok(s.turn>=2||s.phase==='reward');
   const reconnect=(await req(a,'state')).state;assert.equal(reconnect.me,a.state.me);assert.equal(reconnect.seq,s.seq);assert.ok(reconnect.players.every(p=>!('token' in p)));
   assert.equal((await call({action:'state',room,token:'bad'})).code,'SESSION_GONE');
  }finally{await new Promise((res,rej)=>server.close(e=>e?rej(e):res()));}
@@ -29,7 +29,7 @@ test('HTTP six-player capacity and seventh rejection',async()=>{
   for(let i=1;i<6;i++){const b=await call({action:'join',room,name:'Player'+i});assert.equal(b.status,200);players.push(b);assert.equal((await call({action:'ready',room,token:b.token})).status,200);}
   assert.equal((await call({action:'join',room,name:'Seventh'})).status,400);
   const s=(await call({action:'start',room,token:a.token,mode:'endless'})).state;assert.equal(s.players.length,6);assert.equal(s.mode,'endless');assert.equal(s.limit,null);assert.equal(s.emberMax,5);
-  const choice=s.options[0].id;for(const p of players){const res=await call({action:'choose',room,token:p.token,seq:s.seq,choice});assert.equal(res.status,200);}
+  const prep=s.seq;let ready;for(const p of players){ready=(await call({action:'choose',room,token:p.token,seq:prep,choice:'ready'})).state;}assert.equal(ready.phase,'route');const choice=ready.options[0].id;for(const p of players){const res=await call({action:'choose',room,token:p.token,seq:ready.seq,choice});assert.equal(res.status,200);}
   const v=(await call({action:'state',room,token:a.token})).state;assert.equal(v.phase,'combat');
  }finally{await new Promise((res,rej)=>server.close(e=>e?rej(e):res()));}
 });

@@ -221,7 +221,7 @@
  ev('wishing_well','願いの古井戸','底には光る欠片が見える。',[
   choice('wish','願いを託す','70%で装備、失敗でHP18%減少。',[chance(.7,[a('gear',1)],[a('injury',.18)])]),choice('draw','水を汲む','HP25%回復。',[a('heal',.25)]),choice('take','結晶を拾う','残響片+2。',[a('shards',2)])]);
  ev('lost_library','忘却書架','失われた術式が並ぶ。',[
-  choice('study','古術を解読','未習得の共通習得スキルを1つ学ぶ。',[a('learn',1)]),choice('deep','禁書を読む','経験値100獲得、HP12%減少。',[a('xp',100),a('injury',.12)]),choice('pass','休息する','HP15%回復。',[a('heal',.15)])]);
+  choice('study','古術を解読','未習得の職業専用スキルを1つ学ぶ（全習得済みなら強化）。',[a('learn',1)]),choice('deep','禁書を読む','経験値100獲得、HP12%減少。',[a('xp',100),a('injury',.12)]),choice('pass','休息する','HP15%回復。',[a('heal',.15)])]);
  ev('mirror_trial','鏡像の試練','鏡の中の自分が挑戦を待つ。',[
   choice('fight','鏡像を倒す','55%で才能ポイント+2、失敗でHP20%減少。',[chance(.55,[a('talent',2)],[a('injury',.2)])]),choice('break','鏡を割る','残響片+4。',[a('shards',4)]),choice('pass','通り過ぎる','HP15%回復。',[a('heal',.15)])]);
  ev('astral_fruit','星果の樹','淡い星の実が成る。',[
@@ -235,22 +235,22 @@
  ev('blood_pact','血盟の祭壇','血と引き換えに力を得る。',[
   choice('pact','血盟を結ぶ','HP20%減少、攻撃力+8。',[a('injury',.2),a('atk',8)]),choice('life','生命を刻む','最大HP+14・同量回復。',[a('hp',14)]),choice('refuse','契約を拒む','HP16%回復。',[a('heal',.16)])]);
  ev('crystal_lab','晶石の実験場','不安定な晶石の力を試す。',[
-  choice('refine','精錬する','60%で希少以上装備、失敗でHP15%減少。',[chance(.6,[a('gear',2)],[a('injury',.15)])]),choice('learn','実験記録を読む','共通習得スキル1つ。',[a('learn',1)]),choice('pass','安全な晶石を回収','残響片+3。',[a('shards',3)])]);
+  choice('refine','精錬する','60%で希少以上装備、失敗でHP15%減少。',[chance(.6,[a('gear',2)],[a('injury',.15)])]),choice('learn','実験記録を読む','職業専用スキル1つ（全習得済みなら強化）。',[a('learn',1)]),choice('pass','安全な晶石を回収','残響片+3。',[a('shards',3)])]);
  ev('broken_statue','砕けた英雄像','古の英雄の意志が残る。',[
   choice('vow','誓いを継ぐ','才能ポイント+1。',[a('talent',1)]),choice('relic','足元の象徴を拾う','ランダム遺物1個。',[a('relic',0)]),choice('restore','像を修復する','傷痕-1、HP15%回復。',[a('repair',1),a('heal',.15)])]);
  ev('astral_merchant','星界の旅商人','装備と知識を交換する。',[
-  choice('gear','希少装備を買う','残響片4、希少以上の装備。',[a('gear',2)],4),choice('tome','技術書を買う','残響片2、共通スキルを学ぶ。',[a('learn',1)],2),choice('leave','何も買わない','残響片+1。',[a('shards',1)])]);
+  choice('gear','希少装備を買う','残響片4、希少以上の装備。',[a('gear',2)],4),choice('tome','技術書を買う','残響片2、職業専用スキルを学ぶ（全習得済みなら強化）。',[a('learn',1)],2),choice('leave','何も買わない','残響片+1。',[a('shards',1)])]);
  ev('soul_garden','魂花の庭','淡い魂の花が咲く。',[
   choice('collect','魂花を摘む','HP25%回復、傷痕-1。',[a('repair',1),a('heal',.25)]),choice('crush','魂花を砕く','残響片+5。',[a('shards',5)]),choice('offer','花を献じる','経験値70獲得。',[a('xp',70)])]);
  ev('rift','時空の裂孔','未来の装備がちらつく。',[
   choice('reach','腕を伸ばす','40%で伝説装備、失敗でHP25%減少。',[chance(.4,[a('gear',4)],[a('injury',.25)])]),choice('observe','裂孔を観測','経験値90獲得。',[a('xp',90)]),choice('leave','距離を置く','HP18%回復。',[a('heal',.18)])]);
  ev('old_training','古の鍛錬場','武芸の痕跡をたどる。',[
-  choice('train','技を磨く','既習得スキルのランダム強化。',[a('rank',1)]),choice('body','身体を鍛える','最大HP+12、同量回復。',[a('hp',12)]),choice('mind','精神を研ぎ澄ます','次の戦闘開始E+2、HP15%回復。',[a('prepare',1),a('heal',.15)])]);
+  choice('train','技を磨く','既習得スキルのランダム強化。',[a('rank',1)]),choice('body','身体を鍛える','最大HP+12、同量回復。',[a('hp',12)]),choice('mind','精神を研ぎ澄ます','次の戦闘開始E+8、HP15%回復。',[a('prepare',1),a('heal',.15)])]);
  ev('dawn_lantern','黎明の灯台','遠征隊の灯を照らす。',[
-  choice('light','灯火を分ける','残響片3、共有灯火+1（上限3〜5・人数依存）。',[a('kindle',3)],3),choice('wish','光に願う','希少遺物1個。',[a('relic',1)]),choice('rest','光の下で休む','HP30%回復。',[a('heal',.30)])]);
+  choice('light','灯火を分ける','残響片3、共有灯火+1（上限3〜5・人数依存）。',[a('kindle',3)],3),choice('wish','光に願う','遺物抽選（希少35%、伝説2.5%）。',[a('relic',1)]),choice('rest','光の下で休む','HP30%回復。',[a('heal',.30)])]);
  const MODES={short:{name:'短編遠征',limit:12,description:'最初の3章・12階層。'},story:{name:'長編遠征',limit:36,description:'全9章・36階層。'},endless:{name:'無窮遠征',limit:null,description:'階層上限なし。4階層ごとにボスと帰還投票。'}};
  R.FORGE.push({id:'refine',name:'装備を精錬',description:'残響片4：精錬+1（最も強化回数が少ない装備、最大10）',cost:4});
- R.CACHE.push({id:'gear',name:'装備箱',description:'装備を2個獲得（希少以上1個）。'});
+ R.CACHE.push({id:'gear',name:'装備箱',description:'装備を1〜3個獲得（品質抽選）。'});
  const MAX_LEVEL=80,SKILL_RANK_MAX=5,MAX_LOADOUT=4,MAX_BAG=24,MAX_TALENT=12,ULT_CHARGE=3;
  function xpNeed(level){return 48+level*16;}
  function skillList(p){const c=CLASSES[p.classId];return [...COMMON(),...c.skills,...(p.level>=4?[c.ultimate]:[]),...(p.loadout||[]).filter(k=>(p.learned||[]).includes(k))];}

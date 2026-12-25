@@ -1,11 +1,11 @@
 'use strict';
 const R=require('./public/rules');
 const SCALE_KEYS=new Set(['atk','hp','armor','shield','afterHeal','turnHeal','lifesteal','lowAtk','highCost','startShield']);
-const FIXED_KEYS=new Set(['break','energy','startEnergy','startCharge','shards','bleedGuard']);
+const FIXED_KEYS=new Set(['break','energy','startEnergy','startCharge','lifesteal','turnHeal','afterHeal','shards','bleedGuard']);
 const add=(out,stats,mult=1)=>{for(const [k,v] of Object.entries(stats||{}))out[k]=(out[k]||0)+v*mult;return out;};
 function effective(item){
  const result={...item.stats};
- for(const [k,v] of Object.entries(item.stats))if(SCALE_KEYS.has(k))result[k]=v+(item.refine||0)*Math.max(1,Math.ceil(v*.11));
+ for(const [k,v] of Object.entries(item.stats))if(SCALE_KEYS.has(k)&&!FIXED_KEYS.has(k))result[k]=v+(item.refine||0)*Math.max(1,Math.ceil(v*.11));
  return result;
 }
 function equipped(p){return Object.values(p.equipment||{}).filter(Boolean).map(id=>p.inventory.find(x=>x.id===id)).filter(Boolean);}
@@ -23,10 +23,10 @@ function itemName(item){const t=R.GEAR[item.template],r=R.RARITIES[item.rarity];
 function statText(s){return Object.entries(s).map(([k,v])=>R.STAT_LABELS[k]+' +'+v).join(' / ');}
 function generate(r,rng,{min=0,boost=0,slot=null}={}){
  const pool=Object.values(R.GEAR).filter(x=>!slot||x.slot===slot),t=pool[Math.floor(rng(r)*pool.length)];
- const tier=Math.max(1,Math.ceil(r.floor/4)+(rng(r)<.13?1:0)),roll=rng(r)+Math.min(.16,Math.max(0,(tier-1)*.009))+boost;
- const rank=Math.min(4,Math.max(min,roll>=.985?4:roll>=.88?3:roll>=.67?2:roll>=.36?1:0));
+ const tier=Math.max(1,Math.ceil(r.floor/4)+(rng(r)<.13?1:0)),roll=rng(r)+Math.min(.04,Math.max(0,(tier-1)*.003))+boost;
+ const rank=Math.min(4,Math.max(min,roll>=.997?4:roll>=.96?3:roll>=.82?2:roll>=.45?1:0));
  const rarity=R.RARITIES[rank],out={},affixes=[];
- const scale=(k,v)=>FIXED_KEYS.has(k)?v:Math.max(1,Math.round(v*rarity.mult*(SCALE_KEYS.has(k)?1+.45*(tier-1):1+.055*(tier-1))*(.88+rng(r)*.24)));
+ const scale=(k,v)=>FIXED_KEYS.has(k)?v:Math.max(1,Math.round(v*rarity.mult*(SCALE_KEYS.has(k)?1+.34*(tier-1):1+.055*(tier-1))*(.88+rng(r)*.24)));
  for(const [k,v] of Object.entries(t.stats))out[k]=scale(k,v);
  const available=[...R.AFFIXES];for(let i=0;i<rarity.affixes;i++){
   const affix=available.splice(Math.floor(rng(r)*available.length),1)[0];affixes.push(affix.name);

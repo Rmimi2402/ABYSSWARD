@@ -9,7 +9,7 @@
  const SKILLS={
   strike:{name:'通常攻撃',cost:0,cd:0,target:'enemy',order:30,tag:'攻撃',description:'自身の攻撃力分のダメージ。崩し+1。'},
   guard:{name:'防御',cost:0,cd:0,target:'self',order:10,tag:'防御',description:'自分にシールド25。エネルギー+1。'},
-  focus:{name:'精神集中',cost:0,cd:0,target:'self',order:10,tag:'準備',description:'自分にシールド10。エネルギー+2。'},
+  focus:{name:'精神集中',cost:0,cd:0,target:'self',order:10,tag:'準備',description:'自分にシールド10。エネルギー+8。'},
   feint:{name:'牽制',cost:1,cd:0,target:'enemy',order:24,tag:'崩し',description:'攻撃力-5のダメージ。崩し+2。'},
   firstaid:{name:'応急処置',cost:2,cd:2,target:'self',order:15,tag:'回復',description:'自身のHPを22回復。'},
   revive:{name:'灯火の蘇生',cost:3,cd:0,target:'down',order:5,tag:'蘇生',description:'共有の灯火を1消費。戦闘不能の味方を最大HP35%で蘇生し、シールド15。'},
@@ -36,18 +36,18 @@
   heart:{name:'星脈の心臓',rarity:'common',description:'最大HP+16。獲得時に同量回復。'},
   reservoir:{name:'月光の器',rarity:'rare',description:'最大エネルギー+1。戦闘開始時エネルギー+1。'},
   blood:{name:'血晶の指輪',rarity:'rare',description:'ダメージを与える行動ごとに自身のHPを6回復（1行動1回）。'},
-  brace:{name:'蒼鉄の紋章',rarity:'common',description:'自分が付与するシールド量+5。'},
+  brace:{name:'蒼鉄の紋章',rarity:'common',description:'自分が付与するシールド量+4。'},
   spark:{name:'砕星の火花',rarity:'rare',description:'崩しを与える攻撃の崩し量+1。'},
-  medic:{name:'白花の香炉',rarity:'common',description:'自身が与える回復量+25%。'},
+  medic:{name:'白花の香炉',rarity:'common',description:'自身が与える即時・持続回復量+15%。'},
   ward:{name:'古王の外套',rarity:'common',description:'戦闘開始時、シールド12を得る。'},
-  lucky:{name:'異端の羅針盤',rarity:'rare',description:'脆弱状態の敵へのダメージ+20%。'},
+  lucky:{name:'異端の羅針盤',rarity:'rare',description:'脆弱状態の敵へのダメージ+15%。'},
   overclock:{name:'残火の歯車',rarity:'rare',description:'自分が敵を倒すたびエネルギー+1。'},
   laststand:{name:'死線の刃',rarity:'common',description:'自身のHPが40%以下の時、攻撃力+9。'},
   vigor:{name:'新緑の護符',rarity:'common',description:'戦闘勝利後、自分のHPを18回復。'},
   phoenix:{name:'蘇る灯芯',rarity:'rare',description:'探索中1度だけ、戦闘不能になる代わりに最大HP30%まで復活。'},
   crucible:{name:'黒曜の坩堝',rarity:'rare',description:'消費エネルギー3以上の攻撃スキルのダメージ+10。'},
   iron:{name:'無音の鎖帷子',rarity:'common',description:'敵の直接攻撃ダメージを3軽減（最低1）。'},
-  rupture:{name:'崩界の破片',rarity:'rare',description:'体勢崩壊中の敵へのダメージ+30%。'},
+  rupture:{name:'崩界の破片',rarity:'rare',description:'体勢崩壊中の敵へのダメージ+20%。'},
   clarity:{name:'浄化の雫',rarity:'common',description:'戦闘開始時、最大HPの8%回復。'},
   sustain:{name:'灯守の契約書',rarity:'rare',description:'精神集中を使うと、他の味方のうちエネルギー最低の1人に+1。ソロでは自分に+1。'}
  };
@@ -68,7 +68,7 @@
   {id:'hunt',name:'暗がりの巣',types:['stalker','stalker','brute'],description:'瀕死の仲間が狙われる。'},
   {id:'moon',name:'月蝕の回廊',types:['brute','seer'],description:'前衛と術師の攻撃を同時に対処する。'},
  ];
- const ELITES=[{id:'bell',name:'葬鐘の間',types:['reaper','stalker'],description:'精鋭戦。高い危険と希少遺物報酬。'},{id:'dragon',name:'竜骸の聖堂',types:['drake','warder'],description:'精鋭戦。全体攻撃と障壁。'}];
+ const ELITES=[{id:'bell',name:'葬鐘の間',types:['reaper','stalker'],description:'精鋭戦。高い危険と希少遺物の抽選確率アップ。'},{id:'dragon',name:'竜骸の聖堂',types:['drake','warder'],description:'精鋭戦。全体攻撃と障壁。'}];
  const BOSSES=['gate','weaver','core'];
  const ACTS=['灰の墓廟','鏡蝕の都','終淵の聖域'];
  const EVENTS={
@@ -86,13 +86,13 @@
    {id:'repair',name:'古い傷を癒す',description:'傷痕を1つ除去し、最大HPの12%回復。'}]},
   fountain:{name:'月光の泉',description:'水面に過去の傷が映る。',choices:[
    {id:'rest',name:'泉を飲む',description:'最大HPの32%回復。'},
-   {id:'prepare',name:'月の力を宿す',description:'次の戦闘開始時エネルギー+2。'},
+   {id:'prepare',name:'月の力を宿す',description:'次の戦闘開始時エネルギー+8。'},
    {id:'take',name:'結晶を採る',description:'残響片+2。'}]}
  };
  const CAMP=[
   {id:'rest',name:'休息',description:'最大HPの42%回復。'},
   {id:'repair',name:'手当て',description:'傷痕を1つ除去し、最大HPの22%回復。'},
-  {id:'prepare',name:'戦闘準備',description:'最大HPの15%回復、次戦闘開始時エネルギー+2。'}
+  {id:'prepare',name:'戦闘準備',description:'最大HPの15%回復、次戦闘開始時エネルギー+8。'}
  ];
  const FORGE=[
   {id:'temper',name:'刃を鍛える',description:'残響片3：攻撃力+5（探索中永続）',cost:3},
@@ -108,5 +108,6 @@
  const DIFFICULTY={abyss:{name:'深淵',description:'標準高難易度',hp:1,damage:1},nightmare:{name:'絶境',description:'敵HP+17% / 威力+20%',hp:1.17,damage:1.2}};
  const base={CLASSES,SKILLS,COMMON,RELICS,ENEMIES,ENCOUNTERS,ELITES,BOSSES,ACTS,EVENTS,CAMP,FORGE,CACHE,DIFFICULTY,FLOORS:12,MAX_EMBERS:3};
  const expand=typeof module==='object'&&module.exports?require('./expansion'):globalThis.ExpandAbyssward;
- return expand(base);
+ const rebalance=typeof module==='object'&&module.exports?require('./rebalance'):globalThis.RebalanceAbyssward;
+ return rebalance(expand(base));
 });

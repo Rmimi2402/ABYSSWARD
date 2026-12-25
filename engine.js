@@ -13,20 +13,39 @@ const rankOf=(p,k)=>p.skillRanks?.[k]||1;
 function rng(r){r.rngState=(r.rngState+0x6D2B79F5)>>>0;let t=r.rngState;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296;}
 function shuffle(r,a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(rng(r)*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 const random=(r,a)=>a[Math.floor(rng(r)*a.length)];
-function log(r,text,kind='info'){r.log.unshift({text,kind,seq:++r.logSeq});r.log=r.log.slice(0,140);}
+function log(r,text,kind='info',channel=null){const battle=r.phase==='combat'&&!['reward','info'].includes(kind);const entry={text,kind,seq:++r.logSeq,channel:channel||(battle?'battle':'explore'),turn:r.turn,floor:r.floor};const list=entry.channel==='battle'?r.battleLog:r.log;list.unshift(entry);if(list.length>200)list.length=200;}
+const isHealer=p=>R.HEALERS.includes(p.classId);
+const rankBonus=(p,k)=>Math.floor((rankOf(p,k)-1)*1.5);
+const tierNum=(u,name)=>u.effects?.[name]?.tier||1;
+const effectDefs={bleed:['出血','最大HP%の貫通ダメージ（毎T）'],poison:['毒','最大HP%の貫通ダメージ＋回復量低下'],burn:['炎印','最大HP%の貫通ダメージ（敵は上限あり）'],weaken:['衰弱','与ダメージ低下'],vulnerable:['脆弱','被ダメージ上昇'],sap:['減衰','与ダメージ低下'],slow:['鈍足','次ターンの素早さダイス低下'],haste:['加速','次ターンの素早さダイス上昇'],power:['鼓舞','攻撃力上昇']};
+const tierClamp=n=>clamp(Math.floor(n||1),1,5);
+function applyStatus(r,u,key,turns,tier=1,owner=null){u.effects??={};tier=tierClamp(tier);const old=u.effects[key];if(!old||tier>=old.tier){u.effects[key]={tier,turns:Math.max(turns,old?.turns||0),owner};}else old.turns=Math.max(old.turns,turns);u[key]=u.effects[key].turns;log(r,u.name+' '+effectDefs[key][0]+' T'+u.effects[key].tier+' / '+u.effects[key].turns+'T','action','battle');}
+function cleanse(u,full=true){u.effects??={};for(const k of Object.keys(u.effects))if(!['power','haste'].includes(k)&&(full||k==='bleed')){delete u.effects[k];u[k]=0;}}
+function effectTurns(u){for(const [k,v] of Object.entries(u.effects||{})){if(--v.turns<=0){delete u.effects[k];u[k]=0;}else u[k]=v.turns;}}
+function tierRate(key,tier){return ({bleed:.020,poison:.015,burn:.015,weaken:.10,vulnerable:.10,sap:.10,slow:5,haste:5,power:4}[key]||0)*tier;}
+function dotAmount(u,key,tier){return Math.max(1,Math.floor(Math.min(u.maxHp*tierRate(key,tier),u.boss||u.type?10+tier*6+Math.sqrt(u.maxHp)*.4:Infinity)));}
+function effectDetails(u){const result=[];for(const [k,v] of Object.entries(u.effects||{})){const [name,description]=effectDefs[k]||[k,k];const rate=tierRate(k,v.tier);result.push({key:k,name,tier:v.tier,turns:v.turns,good:['power','haste'].includes(k),description:description+'：'+(['bleed','poison','burn'].includes(k)?dotAmount(u,k,v.tier)+'基礎ダメージ/ターン'+(k==='poison'?'・受回復 -'+Math.min(50,7*v.tier)+'%':''):Math.round(rate*(['slow','haste','power'].includes(k)?1:100))+(['slow','haste','power'].includes(k)?'':'%'))});}
+ if(u.shield>0)result.push({key:'shield',name:u.type?'障壁':'即時盾',value:u.shield,turns:u.type?null:1,good:true,description:u.type?'HPへの直接ダメージを吸収。破壊まで持続。':'今ターン終了まで直接ダメージを吸収。'});
+ for(const v of u.barriers||[])if(v.amount>0)result.push({key:'barrier',name:'持続盾',value:v.amount,turns:v.turns,good:true,description:'残り'+v.turns+'ターン直接ダメージを吸収。破壊で消失。'});
+ for(const v of u.hots||[])result.push({key:'hot',name:'持続回復',value:v.amount,turns:v.turns,good:true,description:'ターン終了時HP'+v.amount+'回復（毒により減少）。'});
+ if(u.broken)result.push({key:'break',name:'BREAK',turns:Math.max(1,(u.breakUntil||0)-(u.currentTurn||0)+1),description:'体勢崩壊：被ダメージ+25%。崩壊中は崩し蓄積なし。敵行動阻止'+(u.breakSkip?'未消費':'消費済み'),good:false});
+ return result;}
+function speedRange(u){const mods=u.type?{}:P.stats(u),base=u.type?u.speed:CLASSES[u.classId].speed,delta=(u.haste?tierRate('haste',tierNum(u,'haste')):0)-(u.slow?tierRate('slow',tierNum(u,'slow')):0);const min=Math.max(1,Math.floor(base[0]+(mods.speedMin||0)+delta));return [min,Math.max(min,Math.floor(base[1]+(mods.speedMax||0)+delta))];}
+function initiative(r){r.initiative=[...alive(r),...enemies(r)].map(u=>{const [min,max]=speedRange(u);return {id:u.id,name:u.name,enemy:!!u.type,min,max,roll:min+Math.floor(rng(r)*(max-min+1)),tie:rng(r)};}).sort((a,b)=>b.roll-a.roll||b.tie-a.tie).map(({tie,...u})=>u);log(r,'素早さ順：'+r.initiative.map(u=>u.name+' '+u.roll).join(' → '),'turn','battle');}
+
 const stat=()=>({damage:0,healing:0,blocked:0,breaks:0,downs:0,kills:0,crits:0,gear:0});
 function resetPlayer(p){
- const c=CLASSES[p.classId];Object.assign(p,{hp:c.hp,maxHp:c.hp,hpBonus:0,atkBonus:0,energy:3,maxEnergy:5,shield:0,wounds:0,bleed:0,weaken:0,cooldowns:{},relics:[],shards:0,prepared:0,phoenixUsed:false,stats:stat(),ready:false,level:1,xp:0,talentPoints:0,talents:{},skillRanks:{},learned:[],loadout:[],inventory:[],equipment:{weapon:null,armor:null,accessory1:null,accessory2:null},charge:0,power:0});
+ const c=CLASSES[p.classId];Object.assign(p,{hp:c.hp,maxHp:c.hp,hpBonus:0,atkBonus:0,energy:R.E_START,maxEnergy:R.E_BASE,shield:0,barriers:[],hots:[],effects:{},wounds:0,bleed:0,weaken:0,cooldowns:{},relics:[],shards:0,prepared:0,phoenixUsed:false,stats:stat(),ready:false,level:1,xp:0,talentPoints:0,talents:{},skillRanks:{},learned:[],loadout:R.starter(p),inventory:[],equipment:{weapon:null,armor:null,accessory1:null,accessory2:null},charge:0,power:0});
  return p;
 }
 function player(name,classId='sentinel'){return resetPlayer({id:crypto.randomUUID(),token:crypto.randomBytes(24).toString('hex'),name,classId:CLASSES[classId]?classId:'sentinel'});}
 function room(id,p,practice=false){
- return {id,host:p.id,players:[p],practice,phase:'lobby',seq:0,deadline:0,seconds:45,difficulty:'abyss',mode:'story',limit:36,cleared:0,bossKills:0,gearSeq:0,emberMax:3,floor:0,act:1,turn:0,embers:2,map:[],path:[],node:null,enemies:[],plans:{},locked:{},choices:{},offers:{},log:[],logSeq:0,chat:[],last:Date.now(),seed:0,rngState:0,result:null,started:0,ended:0};
+ return {id,host:p.id,players:[p],practice,phase:'lobby',seq:0,deadline:0,seconds:120,prepSeconds:180,initiative:[],battleLog:[],difficulty:'abyss',mode:'story',limit:36,cleared:0,bossKills:0,gearSeq:0,emberMax:3,floor:0,act:1,turn:0,embers:2,map:[],path:[],node:null,enemies:[],plans:{},locked:{},choices:{},offers:{},log:[],logSeq:0,chat:[],last:Date.now(),seed:0,rngState:0,result:null,started:0,ended:0};
 }
 function recompute(p){
  const mods=P.stats(p);
- p.maxHp=Math.max(45,Math.floor(CLASSES[p.classId].hp+p.hpBonus+(p.level-1)*3+(mods.hp||0)-p.wounds*8));
- p.maxEnergy=clamp(5+(has(p,'reservoir')?1:0)+(mods.energy||0),5,12);
+ p.maxHp=Math.max(45,Math.floor(CLASSES[p.classId].hp+p.hpBonus+(p.level-1)*4+(mods.hp||0)-p.wounds*8));
+ p.maxEnergy=clamp(R.E_BASE+(has(p,'reservoir')?10:0)+(mods.energy||0),R.E_BASE,160);
  p.hp=Math.min(p.hp,p.maxHp);p.energy=Math.min(p.energy,p.maxEnergy);
 }
 function ratioRecompute(p,oldHp,oldMax){recompute(p);p.hp=oldHp?Math.max(1,Math.min(p.maxHp,Math.floor(oldHp*p.maxHp/oldMax))):0;}
@@ -36,18 +55,18 @@ function grantXp(r,p,n){
  p.xp+=amount;let gained=0;
  while(p.level<MAX_LEVEL&&p.xp>=R.xpNeed(p.level)){p.xp-=R.xpNeed(p.level);p.level++;p.talentPoints++;gained++;}
  if(p.level>=MAX_LEVEL)p.xp=0;
- if(gained){const old=p.maxHp;recompute(p);heal(r,p,p.maxHp-old+gained*5,null,true);log(r,p.name+' が Lv'+p.level+' に成長！ 才能+'+gained,'reward');if(p.level>=4&&p.level-gained<4)log(r,p.name+' が固有奥義《'+SKILLS[CLASSES[p.classId].ultimate].name+'》を解放！','reward');}
+ if(gained){const old=p.maxHp;recompute(p);heal(r,p,p.maxHp-old+gained*2,null,true);log(r,p.name+' が Lv'+p.level+' に成長！ 才能+'+gained,'reward');if(p.level>=4&&p.level-gained<4)log(r,p.name+' が固有奥義《'+SKILLS[CLASSES[p.classId].ultimate].name+'》を解放！','reward');}
 }
 function acquireSkill(r,p,k){
- if(!LEARNABLE.includes(k)||p.learned.includes(k))return false;p.learned.push(k);
+ if(!R.learnableFor(p).includes(k)||p.learned.includes(k))return false;p.learned.push(k);
  if(p.loadout.length<MAX_LOADOUT)p.loadout.push(k);log(r,p.name+' が《'+SKILLS[k].name+'》を習得！','reward');return true;
 }
 function trainSkill(r,p,k){
  if(!trainable(p).includes(k)||rankOf(p,k)>=SKILL_RANK_MAX)return false;
  p.skillRanks[k]=rankOf(p,k)+1;log(r,p.name+'《'+SKILLS[k].name+'》ランク'+p.skillRanks[k]+'！','reward');return true;
 }
-function trainable(p){return [...CLASSES[p.classId].skills,...(p.level>=4?[CLASSES[p.classId].ultimate]:[]),...p.learned];}
-function randomSkill(r,p){const k=random(r,LEARNABLE.filter(k=>!p.learned.includes(k)));if(k)acquireSkill(r,p,k);else randomRank(r,p);}
+function trainable(p){return R.knownSkills(p).filter(k=>!COMMON.includes(k));}
+function randomSkill(r,p){const k=random(r,R.learnableFor(p).filter(k=>!p.learned.includes(k)));if(k)acquireSkill(r,p,k);else randomRank(r,p);}
 function randomRank(r,p){const k=random(r,trainable(p).filter(k=>rankOf(p,k)<SKILL_RANK_MAX));if(k)trainSkill(r,p,k);else{p.talentPoints++;log(r,p.name+' 才能ポイント+1','reward');}}
 function dropGear(r,p,item){
  if(p.inventory.length>=MAX_BAG){p.shards+=P.value(item);log(r,p.name+'：所持枠満杯のため '+P.itemName(item)+' を残響片'+P.value(item)+'に変換','reward');return false;}
@@ -57,7 +76,7 @@ function dropGear(r,p,item){
  return true;
 }
 function loot(r,p,min=0,boost=0){return dropGear(r,p,P.generate(r,rng,{min,boost}));}
-function buildAllowed(r,p,seq){if(!['route','reward','camp','forge','cache','event','merchant','academy','checkpoint'].includes(r.phase)||seq!==r.seq||Date.now()>=r.deadline||p.hp<=0)throw Error('戦闘外の選択フェーズでのみ変更できます');}
+function buildAllowed(r,p,seq){if(!['prepare','route','reward','camp','forge','cache','event','merchant','academy','checkpoint'].includes(r.phase)||seq!==r.seq||Date.now()>=r.deadline||p.hp<=0)throw Error('戦闘外の選択フェーズでのみ変更できます');}
 function buildAction(r,p,seq,b){
  buildAllowed(r,p,seq);const item=p.inventory.find(i=>i.id===b.itemId),hp=p.hp,max=p.maxHp;
  switch(b.action){
@@ -72,24 +91,32 @@ function buildAction(r,p,seq,b){
   if(!Object.hasOwn(TALENTS,b.key)||p.talentPoints<1||(p.talents[b.key]||0)>=MAX_TALENT)throw Error('才能ポイント不足、または上限です');
   p.talentPoints--;p.talents[b.key]=(p.talents[b.key]||0)+1;ratioRecompute(p,hp,max);log(r,p.name+' の才能《'+TALENTS[b.key].name+'》Lv'+p.talents[b.key],'reward');break;
  }
- case 'loadout':if(!p.learned.includes(b.key))throw Error('未習得スキルです');if(p.loadout.includes(b.key))p.loadout=p.loadout.filter(k=>k!==b.key);else{if(p.loadout.length>=MAX_LOADOUT)throw Error('習得スキル枠は4つまでです');p.loadout.push(b.key);}break;
+ case 'refundTalent':if(!Object.hasOwn(TALENTS,b.key)||!(p.talents[b.key]>0))throw Error('才能が未習得です');p.talents[b.key]--;p.talentPoints++;ratioRecompute(p,hp,max);break;
+ case 'resetTalents':p.talentPoints+=Object.values(p.talents).reduce((n,v)=>n+v,0);p.talents={};ratioRecompute(p,hp,max);break;
+ case 'loadout':if(!R.knownSkills(p).includes(b.key))throw Error('未習得スキルです');if(p.loadout.includes(b.key)){if(p.loadout.length<=1)throw Error('最低1枠は必要です');p.loadout=p.loadout.filter(k=>k!==b.key);}else{if(p.loadout.length>=MAX_LOADOUT)throw Error('スキル枠は5つまでです');p.loadout.push(b.key);}break;
  case 'train':{
-  const cost=3+rankOf(p,b.key)*2;if(!trainable(p).includes(b.key)||rankOf(p,b.key)>=SKILL_RANK_MAX||p.shards<cost)throw Error('強化不可、または残響片不足です');
+  const cost=R.trainCost(rankOf(p,b.key));if(!trainable(p).includes(b.key)||rankOf(p,b.key)>=SKILL_RANK_MAX||p.shards<cost)throw Error('強化不可、または残響片不足です');
   p.shards-=cost;trainSkill(r,p,b.key);break;
  }
  default:throw Error('操作が不正です');
  }
+ if(r.phase==='prepare')delete r.choices[p.id];
 }
 function refineGear(r,p){const item=P.equipped(p).filter(i=>i.refine<10).sort((a,b)=>a.refine-b.refine||b.rarity-a.rarity)[0];if(!item)return false;
  const hp=p.hp,max=p.maxHp;item.refine++;ratioRecompute(p,hp,max);log(r,p.name+' の '+P.itemName(item)+' を精錬！','reward');return true;
 }
-function heal(r,p,n,actor=null,quiet=false){
+function healingValue(actor,n,k,hot=false){const mods=P.stats(actor),bonus=rankBonus(actor,k),role=isHealer(actor)?1:hot?.25:.5;return Math.max(1,Math.floor((n+bonus)*(1+Math.min(hot?100:125,(mods[hot?'hot':'heal']||0)+(has(actor,'medic')?15:0))/100)*(1+Math.min(1.30,(actor.level-1)*.035))*role));}
+function shieldValue(actor,n,k){return Math.max(1,Math.floor(n+(has(actor,'brace')?4:0)+Math.min(45,statOf(actor,'shield'))+rankBonus(actor,k)+Math.min(34,Math.floor((actor.level-1)*.80))));}
+function heal(r,p,n,actor=null,quiet=false,opts={}){
  if(p.hp<=0)return 0;
- if(actor){n=(n+(actor._rankBoost||0))*(1+Math.min(150,statOf(actor,'heal')+(has(actor,'medic')?25:0))/100)*(1+Math.min(.40,(actor.level-1)*.012));}
+ if(actor&&!opts.fixed)n=healingValue(actor,n,actor._skill||'strike');
+ if(r.phase==='combat'&&p.effects?.poison)n*=1-Math.min(.5,p.effects.poison.tier*.07);
  const amount=Math.min(p.maxHp-p.hp,Math.max(0,Math.floor(n)));p.hp+=amount;
- if(actor)actor.stats.healing+=amount;if(amount&&!quiet)log(r,(actor?actor.name+' → ':'')+p.name+' HP +'+amount,'heal');return amount;
+ if(actor)actor.stats.healing+=amount;if(amount&&!quiet)log(r,(actor?actor.name+' → ':'')+p.name+' HP +'+amount+'（'+p.hp+'/'+p.maxHp+'）','heal');return amount;
 }
-function shield(r,p,n,actor=null){if(p.hp<=0)return;const value=Math.max(1,Math.floor(n+(actor?(has(actor,'brace')?5:0)+statOf(actor,'shield')+(actor._rankBoost||0)+Math.floor((actor.level-1)*.55):0)));p.shield+=value;log(r,p.name+' シールド +'+value,'guard');}
+function shield(r,p,n,actor=null,duration=1){if(p.hp<=0)return;const value=actor?shieldValue(actor,n,actor._skill||'strike'):Math.max(1,Math.floor(n));if(duration>1){p.barriers??=[];p.barriers.push({amount:value,turns:duration});}else p.shield+=value;log(r,p.name+' '+(duration>1?'持続盾':'即時盾')+' +'+value+(duration>1?' / '+duration+'T':''),'guard');}
+function hot(r,p,n,actor,duration){if(!p.hp)return;p.hots??=[];const amount=healingValue(actor,n,actor._skill||'strike',true);const prev=p.hots.find(x=>x.owner===actor.id);if(prev){prev.amount=Math.max(prev.amount,amount);prev.turns=Math.max(prev.turns,duration);}else p.hots.push({amount,turns:duration,owner:actor.id});log(r,p.name+' 持続回復 '+amount+'/T × '+duration+'T','heal');}
+
 function energize(p,n){p.energy=Math.min(p.maxEnergy,p.energy+n);}
 function repair(r,p){if(p.wounds>0){p.wounds--;recompute(p);log(r,p.name+' の傷痕が1つ消えた','heal');}}
 function hpUp(r,p,n){p.hpBonus+=n;recompute(p);heal(r,p,n,null,true);log(r,p.name+' 最大HP +'+n,'reward');}
@@ -97,29 +124,31 @@ function wound(p){p.wounds=Math.min(4,p.wounds+1);recompute(p);}
 function injury(r,p,n){
  if(p.hp<=0)return;const loss=Math.min(Math.max(0,p.hp-1),n);p.hp-=loss;if(loss)log(r,p.name+' HP -'+loss,'danger');
 }
-function hurt(r,p,n,{piercing=false}={}){
- if(p.hp<=0)return 0;
- let damage=Math.max(1,Math.floor(n)-(piercing?Math.min(5,statOf(p,'bleedGuard')):(has(p,'iron')?3:0)+Math.min(statOf(p,'armor'),Math.floor(n*.42))));
- if(!piercing&&p.shield){const blocked=Math.min(p.shield,damage);p.shield-=blocked;damage-=blocked;p.stats.blocked+=blocked;if(blocked)log(r,p.name+' が '+blocked+' を防いだ','guard');}
- const dealt=Math.min(p.hp,damage);p.hp-=dealt;if(dealt)log(r,p.name+' に '+dealt+' ダメージ','danger');
+function defenseResult(p,n,{piercing=false}={}){const raw=Math.max(1,Math.floor(n*(p.vulnerable?1+tierRate('vulnerable',tierNum(p,'vulnerable')):1)));const reduction=piercing?Math.min(raw-1,statOf(p,'bleedGuard')):Math.min(raw-1,(has(p,'iron')?3:0)+Math.min(statOf(p,'armor'),Math.floor(raw*.42)));const blocked=piercing?0:Math.min(raw-reduction,(p.shield||0)+(p.barriers||[]).reduce((a,b)=>a+b.amount,0));return {raw,reduction,blocked,damage:Math.max(0,raw-reduction-blocked)};}
+function hurt(r,p,n,{piercing=false,source='敵'}={}){
+ if(p.hp<=0||n<=0)return 0;
+ const prev=defenseResult(p,n,{piercing}),blocked=prev.blocked;
+ if(blocked){let left=blocked,t=Math.min(p.shield,left);p.shield-=t;left-=t;for(const b of p.barriers||[]){const used=Math.min(b.amount,left);b.amount-=used;left-=used;}p.barriers=(p.barriers||[]).filter(b=>b.amount>0);p.stats.blocked+=blocked;}
+ const dealt=Math.min(p.hp,prev.damage);p.hp-=dealt;
+ log(r,source+' → '+p.name+'：'+dealt+' ダメージ（元 '+prev.raw+' / 防御 '+prev.reduction+' / 盾 '+blocked+' / HP '+p.hp+'/'+p.maxHp+'）','danger','battle');
  if(p.hp===0){
-  if(has(p,'phoenix')&&!p.phoenixUsed){p.phoenixUsed=true;p.hp=pct(p,.3);p.bleed=0;p.weaken=0;log(r,p.name+' の《蘇る灯芯》が発動！','reward');}
-  else if(r.practice&&r.players.length===1&&r.embers>0){r.embers--;p.stats.downs++;wound(p);p.hp=pct(p,.35);p.bleed=p.weaken=0;log(r,'練習モード：灯火で自動蘇生！','reward');}
-  else{p.stats.downs++;wound(p);p.shield=0;p.bleed=p.weaken=0;log(r,p.name+' が戦闘不能（傷痕+1、最大HP-8・上限4）','danger');}
+  p.effects={};p.bleed=p.weaken=p.slow=p.poison=p.burn=p.vulnerable=p.power=p.haste=0;p.barriers=[];p.hots=[];p.shield=0;
+  if(has(p,'phoenix')&&!p.phoenixUsed){p.phoenixUsed=true;p.hp=pct(p,.3);log(r,p.name+' の《蘇る灯芯》が発動！','guard','battle');}
+  else if(r.practice&&r.players.length===1&&r.embers>0){r.embers--;p.stats.downs++;wound(p);p.hp=pct(p,.35);log(r,'練習モード：灯火で自動蘇生！','guard','battle');}
+  else{p.stats.downs++;wound(p);log(r,p.name+' が戦闘不能（傷痕+1）','danger','battle');}
  }
  return dealt;
 }
+
 function acquire(r,p,key){
  if(!Object.hasOwn(RELICS,key)||has(p,key))return false;
  const oldMax=p.maxHp;p.relics.push(key);if(key==='heart')hpUp(r,p,16);else {recompute(p);if(p.maxHp>oldMax)heal(r,p,p.maxHp-oldMax,null,true);}
  if(key==='reservoir')energize(p,1);
  log(r,p.name+' が《'+RELICS[key].name+'》を獲得！','reward');return true;
 }
-function randomRelic(r,p,rare=false){
- const all=Object.keys(RELICS).filter(k=>!has(p,k));const pool=rare?all.filter(k=>RELICS[k].rarity!=='common'):all;
- const key=random(r,pool.length?pool:all);
- if(key)acquire(r,p,key);else{p.shards+=3;log(r,p.name+' 残響片 +3（遺物習得済）','reward');}
-}
+function relicRoll(r,p,quality=0){const all=Object.keys(RELICS).filter(k=>!has(p,k));if(!all.length)return null;const roll=rng(r),rare=quality===true?.35:quality===1?.35:.12,legend=quality===true?.025:quality===1?.025:.008;let pool=all.filter(k=>RELICS[k].rarity==='common');if(roll<legend)pool=all.filter(k=>RELICS[k].rarity==='legendary');else if(roll<legend+rare)pool=all.filter(k=>RELICS[k].rarity==='rare');return random(r,pool.length?pool:all.filter(k=>RELICS[k].rarity==='common'))||null;}
+function randomRelic(r,p,rare=false){const key=relicRoll(r,p,rare);if(key)acquire(r,p,key);else{p.shards+=3;log(r,p.name+' 残響片 +3（遺物抽選なし）','reward');}}
+
 function makeNode(r,f,kind){
  const id=kind+'-'+f+'-'+Math.floor(rng(r)*1e8).toString(36);
  if(kind==='battle'||kind==='elite'){const c=random(r,kind==='battle'?ENCOUNTERS:ELITES);return {id,kind,name:c.name,description:c.description,types:[...c.types]};}
@@ -148,15 +177,15 @@ function completeFloor(r){r.cleared=Math.max(r.cleared,r.floor);}
 function setPhase(r,phase,seconds=r.seconds){
  r.phase=phase;r.seq++;r.deadline=Date.now()+seconds*1000;r.choices={};r.plans={};r.locked={};
 }
-function start(r,{difficulty='abyss',mode='story',seconds=45,seed}={}){
+function start(r,{difficulty='abyss',mode='story',seconds=120,prepSeconds=180,seed}={}){
  if(r.phase!=='lobby')throw Error('既に開始しています');
  if(!r.practice&&r.players.length<2||r.players.length>6)throw Error('2人以上必要です');
  if(!r.players.every(p=>p.id===r.host||p.ready))throw Error('全員の準備が必要です');
  if(!Object.hasOwn(DIFFICULTY,difficulty))throw Error('難易度が不正です');if(!Object.hasOwn(MODES,mode))throw Error('遠征モードが不正です');
- seconds=Number(seconds);r.seconds=Number.isFinite(seconds)?clamp(Math.floor(seconds),20,120):45;
+ seconds=Number(seconds);r.seconds=Number.isFinite(seconds)?clamp(Math.floor(seconds),30,600):120;r.prepSeconds=Number.isFinite(+prepSeconds)?clamp(Math.floor(+prepSeconds),60,900):180;
  r.difficulty=difficulty;r.mode=mode;r.limit=MODES[mode].limit;r.cleared=0;r.bossKills=0;r.gearSeq=0;r.emberMax=Math.min(5,3+Math.floor(Math.max(0,r.players.length-2)/2));r.seed=Number.isSafeInteger(seed)?seed>>>0:crypto.randomInt(0,2**32-1);r.rngState=r.seed;
- r.players.forEach(resetPlayer);r.players.forEach(recompute);if(r.practice&&r.players.length===1)r.players[0].atkBonus+=5;r.embers=Math.min(r.emberMax,2+Math.floor(r.players.length/3));r.floor=1;r.act=1;r.turn=0;r.path=[];r.enemies=[];r.node=null;r.log=[];r.logSeq=0;r.offers={};r.result=null;r.started=Date.now();r.ended=0;
- r.map=makeMap(r);log(r,'遠征開始：'+MODES[r.mode].name+'。終淵の灯を取り戻せ。','reward');setPhase(r,'route');
+ r.players.forEach(resetPlayer);r.players.forEach(recompute);if(r.practice&&r.players.length===1)r.players[0].atkBonus+=5;r.embers=Math.min(r.emberMax,2+Math.floor(r.players.length/3));r.floor=1;r.act=1;r.turn=0;r.path=[];r.enemies=[];r.node=null;r.log=[];r.battleLog=[];r.initiative=[];r.logSeq=0;r.offers={};r.result=null;r.started=Date.now();r.ended=0;
+ r.map=makeMap(r);log(r,'遠征開始：'+MODES[r.mode].name+'。終淵の灯を取り戻せ。','reward');setPhase(r,'prepare',r.prepSeconds);
 }
 function finish(r,win,reason){
  r.phase='result';r.seq++;r.deadline=0;r.plans={};r.locked={};r.choices={};r.ended=Date.now();r.result={win,reason,cleared:r.cleared,bossKills:r.bossKills,mode:r.mode};
@@ -165,9 +194,9 @@ function finish(r,win,reason){
 function advance(r,skipCheckpoint=false){
  completeFloor(r);if(r.limit!==null&&r.floor>=r.limit)return finish(r,true,'全封印の解除に成功');
  if(r.mode==='endless'&&r.floor%4===0&&!skipCheckpoint){setPhase(r,'checkpoint');return;}
- r.floor++;r.act=Math.ceil(r.floor/4);r.node=null;r.enemies=[];r.turn=0;r.offers={};ensureMap(r);setPhase(r,'route');
+ r.floor++;r.act=Math.ceil(r.floor/4);r.node=null;r.enemies=[];r.turn=0;r.offers={};ensureMap(r);setPhase(r,'prepare',r.prepSeconds);
 }
-function attackPower(p){const mods=P.stats(p);return CLASSES[p.classId].atk+p.atkBonus+(p.level-1)*2+(mods.atk||0)+(has(p,'keen')?5:0)+(has(p,'laststand')&&p.hp<=p.maxHp*.4?9:0)+(p.hp<=p.maxHp*.5?(mods.lowAtk||0):0)+(p.power?5:0);}
+function attackPower(p){const mods=P.stats(p);return CLASSES[p.classId].atk+p.atkBonus+(p.level-1)*3+(mods.atk||0)+(has(p,'keen')?5:0)+(has(p,'laststand')&&p.hp<=p.maxHp*.4?9:0)+(p.hp<=p.maxHp*.5?(mods.lowAtk||0):0)+(p.power?tierRate('power',tierNum(p,'power')):0);}
 
 function enemySetup(r,node){
  const n=r.players.length,act=r.act,hard=DIFFICULTY[r.difficulty],practice=r.practice&&n===1;
@@ -175,28 +204,29 @@ function enemySetup(r,node){
  let types=[...node.types];if(n===1)types=types.slice(0,1);else if(n===2)types=types.slice(0,2);
  if(n>=3&&!boss&&types.length===2)types.push(random(r,['stalker','brute','seer']));
  if(n>=4&&!boss&&types.length<Math.min(n,4)&&rng(r)<.8)types.push(random(r,['stalker','brute','wraith','phantom']));if(n>=5&&!boss&&types.length<5)types.push(random(r,['stalker','brute','warder','viper']));
- const factor=hard.hp*(practice?.79:1)*(n>=3?(boss?1+(n-2)*.13:1+(n-2)*.085):1);
- const depth=act-1;const total=Math.round(n*(boss?(104+depth*39+Math.pow(depth,1.43)*6):elite?(72+depth*26+Math.pow(depth,1.35)*4):(48+depth*20+Math.pow(depth,1.3)*3))*factor);
+ const factor=hard.hp*(practice?.79:1)*(boss&&n<=4?1-Math.min(.11,Math.max(0,act-3)*.022):1)*(n>=3?(boss?1+(n-2)*.13:1+(n-2)*.085):1);
+ const depth=act-1;const total=Math.round(n*(boss?(140+depth*53+Math.pow(depth,1.55)*12):elite?(85+depth*35+Math.pow(depth,1.45)*8):(53+depth*24+Math.pow(depth,1.35)*5))*factor);
  const weight=types.reduce((s,k)=>s+ENEMIES[k].weight,0);
  r.enemies=types.map((type,i)=>{
   const info=ENEMIES[type],maxHp=Math.max(18,Math.round(total*info.weight/weight));
-  const poise=Math.max(2,info.poise+(n===1?(boss?-2:-1):Math.max(0,n-2)*(boss?2:1))+Math.floor((act-1)/3)),same=types.filter(k=>k===type).length>1;
+  const poise=Math.max(5,Math.ceil(info.poise*1.7)+(boss?n*3+Math.floor(depth*1.8):Math.max(0,n-2)*2+Math.floor(depth*.7))),same=types.filter(k=>k===type).length>1;
   const num=types.slice(0,i+1).filter(k=>k===type).length;
-  const affix=(act>=3&&((!boss&&rng(r)<.24)||(boss&&act>9)))?random(r,AFFIX_ENEMIES):null;
-  return {id:'e'+(i+1),type,name:info.name+(same?' '+num:''),hp:maxHp,maxHp,poise:0,maxPoise:poise+(affix?.id==='tenacious'?3:0),shield:affix?.id==='armored'?Math.ceil(maxHp*.13):0,vulnerable:0,sap:0,burn:0,burnOwner:null,broken:false,boss:boss&&i===0,elite:elite&&i===0,phase:1,intent:null,affix:affix?.id||null};
+  const affix=((!boss&&rng(r)<Math.min(.65,.18+depth*.04))||(boss&&act>=3&&rng(r)<.55))?random(r,AFFIX_ENEMIES):null;const affixTier=affix?Math.min(5,1+Math.floor(depth/2)):0;
+  return {id:'e'+(i+1),type,name:info.name+(same?' '+num:''),hp:maxHp,maxHp,poise:0,maxPoise:poise+(affix?.id==='tenacious'?affixTier*4:0),shield:affix?.id==='armored'?Math.ceil(maxHp*.06*affixTier):0,vulnerable:0,sap:0,burn:0,burnOwner:null,broken:false,boss:boss&&i===0,elite:elite&&i===0,phase:1,intent:null,affix:affix?.id||null,affixTier,effects:{},speed:boss?[20+Math.min(20,depth*2),65+Math.min(35,depth*3)]:[15+Math.min(30,depth*2),60+Math.min(30,depth*3)],breakUntil:0,breakSkip:false,currentTurn:1};
  });
 }
 const weakest=r=>[...alive(r)].sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp)[0];
+function actDamageFactor(r){return Math.min(1,.84+(r.act-1)*.025);}
 function assignIntents(r){
  const ps=alive(r);if(!ps.length)return;
- const d=DIFFICULTY[r.difficulty].damage*(r.practice&&r.players.length===1?.79:1)*(1+Math.max(0,r.players.length-2)*.045);
+ const d=DIFFICULTY[r.difficulty].damage*(r.practice&&r.players.length===1?.79:(actDamageFactor(r)))*(1+Math.max(0,r.players.length-2)*.025);
  for(const e of enemies(r)){
   const old=e.phase;e.phase=e.boss&&e.hp<=e.maxHp*.5?2:1;
   if(e.phase>old)log(r,e.name+' が第二形態へ移行！','danger');
   const turn=r.turn,act=r.act,offset=Number(e.id.slice(1))-1,cycle=turn+offset;
-  const enrage=Math.max(0,turn-(e.boss?9:8))*4;
+  const enrage=Math.max(0,turn-(e.boss?17:12))*2;
   const bossBonus=e.boss&&e.phase===2?5:0;
-  const power=(base)=>Math.max(1,Math.round((base+(act-1)*3+Math.floor(Math.pow(act-1,1.2))+bossBonus+enrage)*d*(e.affix==='frenzy'?1.15:1)));
+  const power=(base)=>Math.max(1,Math.round((base+(act-1)*2+Math.floor(Math.pow(act-1,1.15))+bossBonus+enrage)*d*(e.affix==='frenzy'?1+.08*e.affixTier:1)));
   const target=(low=false)=>low?weakest(r):random(r,ps);
   const single=(label,base,extra={})=>({kind:'single',label,targets:[target(extra.low).id],damage:power(base),...extra});
   const dual=(label,base,extra={})=>{
@@ -205,7 +235,7 @@ function assignIntents(r){
    return {kind:'multi',label,targets:[first.id,second.id],damage:power(Math.round(base*.80)),...extra};
   };
   const triple=(label,base,extra={})=>{
-   if(ps.length<4)return dual(label,base,extra);
+   if(ps.length<5)return dual(label,base,extra);
    const first=target(extra.low),rest=shuffle(r,ps.filter(p=>p!==first)).slice(0,2);
    return {kind:'multi',label,targets:[first.id,...rest.map(p=>p.id)],damage:power(Math.round(base*.74)),...extra};
   };
@@ -235,11 +265,11 @@ function assignIntents(r){
 function beginCombat(r){
  enemySetup(r,r.node);r.turn=1;
  for(const p of r.players){
-  p.shield=0;p.bleed=p.weaken=p.power=0;p.cooldowns={};p.charge=Math.min(ULT_CHARGE,statOf(p,'startCharge'));p.energy=Math.min(p.maxEnergy,3+(has(p,'reservoir')?1:0)+p.prepared+statOf(p,'startEnergy'));p.prepared=0;
+  p.shield=0;p.barriers=[];p.hots=[];p.effects={};p.bleed=p.weaken=p.power=p.slow=p.poison=p.burn=p.vulnerable=p.haste=0;p.cooldowns={};p.charge=Math.min(2,statOf(p,'startCharge'));p.energy=Math.min(p.maxEnergy,R.E_START+(has(p,'reservoir')?5:0)+p.prepared+Math.min(15,statOf(p,'startEnergy')));p.prepared=0;
   if(has(p,'ward'))shield(r,p,12);if(statOf(p,'startShield'))shield(r,p,statOf(p,'startShield'));
-  if(has(p,'clarity'))heal(r,p,pct(p,.08));
+  if(has(p,'clarity'))heal(r,p,pct(p,.02));
  }
- log(r,r.node.name+' — 戦闘開始！','danger');setPhase(r,'combat');assignIntents(r);
+ log(r,r.node.name+' — 戦闘開始！','danger');setPhase(r,'combat');assignIntents(r);initiative(r);
 }
 function enter(r,node){r.node=node;r.path.push({floor:r.floor,id:node.id,kind:node.kind,name:node.name});log(r,'第'+r.floor+'層：'+node.name,'info');
  if(['battle','elite','boss'].includes(node.kind))beginCombat(r);else{
@@ -270,133 +300,99 @@ function lock(r,p,seq,value){
  r.locked[p.id]=true;
  if(alive(r).every(x=>r.locked[x.id]))resolve(r);
 }
-function damageEnemy(r,p,e,raw,breaks,skill,extra={}){
- if(!e||e.hp<=0)return false;
- const mods=P.stats(p);
- let amount=raw+(p._rankBoost||0)+(SKILLS[skill].cost>=3?(has(p,'crucible')?10:0)+(mods.highCost||0):0);
- if(extra.lowBonus&&p.hp<=p.maxHp*.5)amount+=extra.lowBonus;
- if(extra.execute&&e.hp/e.maxHp<=.35)amount+=extra.execute;
- amount*=1+Math.min(70,mods.damage||0)/100;
- if(p.weaken)amount*=.75;if(e.vulnerable)amount*=1.25;if(e.broken)amount*=1.25;
- if(e.vulnerable)amount*=1+Math.min(80,(has(p,'lucky')?20:0)+(mods.vulnDamage||0))/100;
- if(e.broken)amount*=1+Math.min(80,(has(p,'rupture')?30:0)+(mods.breakDamage||0))/100;
- if(e.boss)amount*=1+Math.min(80,mods.boss||0)/100;
- const critRate=Math.min(75,(mods.crit||0)+(extra.crit||0));let critical=false;
- if(critRate>0&&rng(r)*100<critRate){amount*=1.5;p.stats.crits++;critical=true;}
-
- amount=Math.max(1,Math.floor(amount));const blocked=Math.min(amount,e.shield);e.shield-=blocked;amount-=blocked;
- const dealt=Math.min(e.hp,amount);e.hp-=dealt;p.stats.damage+=dealt;
- log(r,p.name+' → '+e.name+' '+dealt+' ダメージ'+(critical?'（会心）':'')+(blocked?'（障壁 '+blocked+'）':''),'attack');
- if(e.hp===0){p.stats.kills++;if(has(p,'overclock'))energize(p,1);log(r,e.name+' を撃破！','attack');}
- else if(breaks&&!e.broken){
-  const points=breaks+Math.min(5,(has(p,'spark')?1:0)+(mods.break||0));e.poise=Math.min(e.maxPoise,e.poise+points);
-  if(e.poise>=e.maxPoise){e.broken=true;p.stats.breaks++;log(r,e.name+' の体勢崩壊！ 今ターンの行動を阻止','reward');}
- }
+function attackFormula(p,e,raw,k,extra={}){
+ const mods=P.stats(p);let amount=raw+rankBonus(p,k)+(SKILLS[k].cost>=45?(has(p,'crucible')?5:0)+(mods.highCost||0):0);
+ if(extra.lowBonus&&p.hp<=p.maxHp*.5)amount+=extra.lowBonus;if(extra.execute&&e?.hp/e?.maxHp<=.35)amount+=extra.execute;
+ amount*=1+Math.min(50,mods.damage||0)/100;
+ if(p.weaken)amount*=1-Math.min(.5,tierRate('weaken',tierNum(p,'weaken')));
+ if(e?.vulnerable)amount*=(1+tierRate('vulnerable',tierNum(e,'vulnerable')))*(1+Math.min(45,(has(p,'lucky')?15:0)+(mods.vulnDamage||0))/100);
+ if(e?.broken)amount*=1.25*(1+Math.min(45,(has(p,'rupture')?20:0)+(mods.breakDamage||0))/100);
+ if(e?.boss)amount*=1+Math.min(45,mods.boss||0)/100;
+ const critRate=Math.min(65,(mods.crit||0)+(extra.crit||0));return {normal:Math.max(1,Math.floor(amount)),crit:Math.max(1,Math.floor(amount*1.5)),critRate};
+}
+function breakValue(p,points){return points>0?Math.floor(points+Math.min(2,(has(p,'spark')?1:0)+(statOf(p,'break')||0))):0;}
+function upgradedOp(p,k,o){const v={...o},r=rankOf(p,k);if(v.type==='energy')v.value+=Math.floor((r-1)/4);if(v.type==='strip')v.value+=rankBonus(p,k);if(v.type==='intercept')v.value+=Math.min(10,Math.floor((r-1)*.7));if(v.type==='cooldown')v.value=Math.min(3,v.value+(r>=10?1:0));if(['shield','hot'].includes(v.type)&&v.duration>1)v.duration+=Math.floor((r-1)/7);if(Object.hasOwn(effectDefs,v.type))v.tier=Math.min(5,(v.tier||1)+Math.floor((r-1)/7));if(v.type==='hit'&&v.points>=3&&r>=12)v.points++;return v;}
+function damageEnemy(r,p,e,raw,points,k,extra={}){
+ if(!e||e.hp<=0)return false;const f=attackFormula(p,e,raw,k,extra),critical=f.critRate>0&&rng(r)*100<f.critRate,amount=critical?f.crit:f.normal;if(critical)p.stats.crits++;
+ const blocked=Math.min(amount,e.shield);e.shield-=blocked;const dealt=Math.min(e.hp,amount-blocked);e.hp-=dealt;p.stats.damage+=dealt;
+ log(r,p.name+' → '+e.name+'：'+dealt+' ダメージ（元 '+amount+(critical?' / 会心':'')+' / 障壁 '+blocked+' / HP '+e.hp+'/'+e.maxHp+'）','attack','battle');
+ if(e.hp===0){p.stats.kills++;if(has(p,'overclock')&&!p._killEnergy){energize(p,3);p._killEnergy=true;}log(r,e.name+' を撃破！','attack','battle');}
+ else if(points>0&&!e.broken){const val=breakValue(p,points),old=e.poise;e.poise=Math.min(e.maxPoise,e.poise+val);log(r,p.name+' → '+e.name+' 崩し +'+(e.poise-old)+'（付与 '+val+' / '+e.poise+'/'+e.maxPoise+'）','attack','battle');if(e.poise>=e.maxPoise){e.broken=true;e.breakUntil=r.turn+1;e.breakSkip=true;e.currentTurn=r.turn;p.stats.breaks++;log(r,e.name+' BREAK！ 次の行動を阻止・次ターン終了まで被ダメージ+25%','guard','battle');}}
  return dealt>0;
 }
 function doAction(r,p,plan,context){
- if(p.hp<=0)return;
- let {skill,target}=plan;let s=SKILLS[skill];
- if(!s||p.energy<s.cost||p.cooldowns[skill]>0||(s.ultimate&&p.charge<ULT_CHARGE)){skill='guard';s=SKILLS.guard;target=null;}
- let e=enemies(r).find(x=>x.id===target)||[...enemies(r)].sort((a,b)=>a.hp-b.hp)[0];
- let ally=alive(r).find(x=>x.id===target)||weakest(r);
- const down=r.players.find(x=>x.id===target&&x.hp===0);
+ if(p.hp<=0)return;let {skill,target}=plan,s=SKILLS[skill];if(!s||p.energy<s.cost||p.cooldowns[skill]>0||(s.ultimate&&p.charge<ULT_CHARGE)){skill='guard';s=SKILLS.guard;target=null;}
+ let e=enemies(r).find(x=>x.id===target)||[...enemies(r)].sort((a,b)=>a.hp-b.hp)[0],ally=alive(r).find(x=>x.id===target)||weakest(r),down=r.players.find(x=>x.id===target&&x.hp===0);
  if(skill==='revive'&&(!down||r.embers===0)){skill='guard';s=SKILLS.guard;}
- if(s.target==='enemy'&&!e)return;if(s.target==='ally'&&!ally)return;
- if(s.target==='allEnemies'&&!enemies(r).length)return;
- p.energy-=s.cost;if(s.cd)p.cooldowns[skill]=s.cd+1;if(s.ultimate)p.charge=0;else p.charge=Math.min(ULT_CHARGE,p.charge+1);p._rankBoost=(rankOf(p,skill)-1)*3;
- log(r,p.name+'：'+s.name,'action');
- const attack=attackPower(p),hit=(x,extra=0,points=1)=>damageEnemy(r,p,x,attack+extra,points,skill);
- let didDamage=false;
- if(s.effects)didDamage=applySkillEffects(r,p,s.effects,{e,ally,skill,attack});else switch(skill){
-  case 'strike':didDamage=hit(e);break;
-  case 'feint':didDamage=hit(e,-5,2);break;
-  case 'firstaid':heal(r,p,22,p);break;
-  case 'guard':shield(r,p,25,p);energize(p,1);break;
-  case 'focus':shield(r,p,10,p);energize(p,2);if(has(p,'sustain')){const t=[...alive(r)].filter(x=>x!==p).sort((a,b)=>a.energy-b.energy)[0]||p;energize(t,1);log(r,t.name+' エネルギー +1','guard');}break;
-  case 'revive':r.embers--;down.hp=pct(down,.35);down.bleed=down.weaken=0;shield(r,down,15,p);log(r,p.name+' が '+down.name+' を蘇生！','heal');break;
-  case 'bulwark':shield(r,ally,30,p);shield(r,p,12,p);break;
-  case 'rally':alive(r).forEach(x=>shield(r,x,17,p));break;
-  case 'crush':didDamage=hit(e,7,3);break;
-  case 'intercept':shield(r,p,36,p);context.interceptor??=p.id;break;
-  case 'rend':e.vulnerable=Math.max(e.vulnerable,2);didDamage=hit(e,6,1);break;
-  case 'flurry':didDamage=hit(e,24,2);break;
-  case 'riposte':shield(r,p,16,p);didDamage=hit(e,-3,1);break;
-  case 'execute':didDamage=hit(e,28+(e.hp/e.maxHp<=.35?22:0),2);break;
-  case 'hex':e.vulnerable=Math.max(e.vulnerable,2);didDamage=hit(e,-4,1);break;
-  case 'storm':for(const t of enemies(r))didDamage=hit(t,5,1)||didDamage;break;
-  case 'shatter':didDamage=hit(e,1,3);break;
-  case 'nova':for(const t of enemies(r))didDamage=hit(t,19,2)||didDamage;break;
-  case 'mend':heal(r,ally,30,p);break;
-  case 'sanctuary':alive(r).forEach(t=>{heal(r,t,16,p);shield(r,t,8,p);});break;
-  case 'purge':ally.bleed=ally.weaken=0;heal(r,ally,10,p);shield(r,ally,12,p);break;
-  case 'judgment':didDamage=hit(e,10,1);if(weakest(r))heal(r,weakest(r),14,p);break;
- }
- delete p._rankBoost;if(didDamage){const life=(has(p,'blood')?6:0)+statOf(p,'lifesteal');if(life)heal(r,p,life,p);}
+ if(s.target==='enemy'&&!e||s.target==='ally'&&!ally)return;
+ p.energy-=s.cost;if(s.cd)p.cooldowns[skill]=s.cd+1;if(s.ultimate)p.charge=0;else p.charge=Math.min(ULT_CHARGE,p.charge+1);p._skill=skill;
+ log(r,p.name+'：'+s.name+'（E -'+s.cost+' / 残り '+p.energy+'）','action','battle');
+ let didDamage=applySkillEffects(r,p,s.effects||[],{e,ally,down,skill,attack:attackPower(p),context});
+ if(didDamage){const life=Math.min(3,(has(p,'blood')?1:0)+statOf(p,'lifesteal'));if(life)heal(r,p,life,null,false); }
+ if(skill==='focus'&&has(p,'sustain'))energize([...alive(r)].filter(x=>x!==p).sort((a,b)=>a.energy-b.energy)[0]||p,3);
+ delete p._skill;
 }
 function applySkillEffects(r,p,effects,ctx){
  let damage=false;const targetList=k=>k==='party'?alive(r):k==='allEnemies'?enemies(r):k==='self'?[p]:k==='ally'?[ctx.ally||weakest(r)].filter(Boolean):k==='weakest'?[weakest(r)].filter(Boolean):[ctx.e].filter(Boolean);
- for(const op of effects){
+ for(const base of effects){const op=upgradedOp(p,ctx.skill,base);
   if(op.type==='injury'){injury(r,p,pct(p,op.value));continue;}
+  if(op.type==='intercept'){ctx.context.interceptor=p.id;ctx.context.interceptRate=op.value/100;log(r,p.name+' が味方をかばう（'+op.value+'% / 今ターン）','guard','battle');continue;}
+  if(op.type==='revive'){const d=ctx.down;if(d&&d.hp===0&&r.embers>0){r.embers--;d.hp=pct(d,op.value);shield(r,d,15,p);log(r,p.name+' が '+d.name+' を蘇生！','heal','battle');}continue;}
   for(const t of targetList(op.target||'enemy')){
    if(t.hp<=0)continue;
    switch(op.type){
-    case 'hit':damage=damageEnemy(r,p,t,ctx.attack+op.value,op.points,ctx.skill,op)||damage;break;
-    case 'heal':heal(r,t,op.value,p);break;
-    case 'shield':shield(r,t,op.value,p);break;
-    case 'energy':{const before=t.energy;energize(t,op.value);if(t.energy>before)log(r,t.name+' E +'+(t.energy-before),'heal');break;}
-    case 'power':t.power=Math.max(t.power||0,op.value);log(r,t.name+' 鼓舞 '+op.value+'T','reward');break;
-    case 'vulnerable':t.vulnerable=Math.max(t.vulnerable,op.value);break;
-    case 'sap':t.sap=Math.max(t.sap||0,op.value);log(r,t.name+' 減衰 '+op.value+'T','guard');break;
-    case 'burn':t.burn=Math.max(t.burn||0,op.value);t.burnOwner=p.id;log(r,t.name+' 炎印 '+op.value+'T','attack');break;
-    case 'strip':t.shield=Math.max(0,t.shield-op.value);break;
-    case 'cleanse':t.bleed=0;if(op.value>=2)t.weaken=0;break;
-    case 'cooldown':for(const k of Object.keys(t.cooldowns)){if(t===p&&k===ctx.skill)continue;t.cooldowns[k]=Math.max(0,t.cooldowns[k]-op.value);if(!t.cooldowns[k])delete t.cooldowns[k];}break;
+   case 'hit':damage=damageEnemy(r,p,t,attackPower(p)+op.value,op.points,ctx.skill,op)||damage;break;
+   case 'heal':heal(r,t,op.value,p);break;case 'hot':hot(r,t,op.value,p,op.duration);break;
+   case 'shield':shield(r,t,op.value,p,op.duration||1);break;
+   case 'energy':{const before=t.energy;energize(t,op.value);if(t.energy>before)log(r,t.name+' E +'+(t.energy-before),'heal','battle');break;}
+   case 'power':case 'vulnerable':case 'sap':case 'burn':case 'poison':case 'bleed':case 'slow':case 'haste':applyStatus(r,t,op.type,op.value,op.tier||1,p.id);break;
+   case 'strip':t.shield=Math.max(0,t.shield-op.value);break;
+   case 'cleanse':cleanse(t,op.value>=2);break;
+   case 'cooldown':for(const k of Object.keys(t.cooldowns||{})){if(t===p&&k===ctx.skill)continue;t.cooldowns[k]=Math.max(0,t.cooldowns[k]-op.value);if(!t.cooldowns[k])delete t.cooldowns[k];}break;
    }
   }
- }
- return damage;
+ }return damage;
 }
+function intentDamage(e){return Math.floor((e.intent?.damage||0)*(e.sap?1-Math.min(.5,tierRate('sap',tierNum(e,'sap'))):1)*(e.weaken?1-Math.min(.5,tierRate('weaken',tierNum(e,'weaken'))):1));}
+function intentStatuses(r,e){const i=e.intent||{},tier=Math.min(5,1+Math.floor((r.act-1)/2)),out=[];if(i.bleed)out.push({key:'bleed',tier,turns:i.bleed});if(i.weaken)out.push({key:'weaken',tier,turns:i.weaken});if(e.affix==='cursed')out.push({key:'bleed',tier:e.affixTier,turns:2});
+ if(r.act>=2&&['viper','elite_hydra','devourer'].includes(e.type)&&i.kind!=='area')out.push({key:'poison',tier,turns:3});if(r.act>=2&&['frostqueen','clockgod','nightmoth'].includes(e.type))out.push({key:'slow',tier,turns:2});if(r.act>=2&&['hound','voiddragon','finale'].includes(e.type)&&!i.bleed)out.push({key:'burn',tier,turns:2});if(r.act>=3&&['phantom','elite_witch','weaver'].includes(e.type))out.push({key:'vulnerable',tier,turns:2});return out;}
 function enemyAction(r,e,context){
  if(e.hp<=0)return;
- if(e.broken){log(r,e.name+' は体勢崩壊で行動できない','guard');return;}
- const i=e.intent;log(r,e.name+'：'+i.label,'danger');
- if(i.kind==='barrier'){for(const t of enemies(r)){t.shield=Math.min(Math.ceil(t.maxHp*.65),t.shield+i.shield);log(r,t.name+' 障壁 +'+i.shield,'danger');}return;}
- if(i.kind==='heal'){for(const t of enemies(r)){const h=Math.min(t.maxHp-t.hp,i.healing);t.hp+=h;if(h)log(r,t.name+' HP +'+h,'danger');}return;}
- let ts=i.targets;
- if(i.kind==='single'&&context.interceptor&&alive(r).some(p=>p.id===context.interceptor)){
-  ts=[context.interceptor];log(r,r.players.find(p=>p.id===context.interceptor).name+' が攻撃を引き受けた','guard');
- }
- for(const id of ts){const p=alive(r).find(x=>x.id===id);if(!p)continue;
-  const received=hurt(r,p,i.damage*(e.sap?.8:1));
-  if(p.hp>0&&received>0){
-   if(i.bleed||e.affix==='cursed'){p.bleed=Math.max(p.bleed,i.bleed||1);log(r,p.name+' に出血 '+(i.bleed||1),'danger');}
-   if(i.weaken){p.weaken=Math.max(p.weaken,i.weaken+1);log(r,p.name+' に衰弱 '+i.weaken,'danger');}
-  }
+ if(e.broken&&e.breakSkip){e.breakSkip=false;log(r,e.name+' はBREAKで行動不能','guard','battle');return;}
+ const i=e.intent;log(r,e.name+'：'+i.label,'danger','battle');
+ if(i.kind==='barrier'){for(const t of enemies(r)){const n=Math.min(Math.ceil(t.maxHp*.65)-t.shield,i.shield);if(n>0)t.shield+=n;log(r,t.name+' 障壁 +'+Math.max(0,n),'danger','battle');}return;}
+ if(i.kind==='heal'){for(const t of enemies(r)){const h=Math.min(t.maxHp-t.hp,i.healing);t.hp+=h;if(h)log(r,t.name+' HP +'+h,'danger','battle');}return;}
+ const base=intentDamage(e);
+ for(const id of i.targets){const p=alive(r).find(x=>x.id===id);if(!p)continue;let dmg=base;const protect=alive(r).find(x=>x.id===context.interceptor);
+  if(protect&&protect!==p){const share=Math.floor(base*(context.interceptRate||.5));dmg-=share;log(r,protect.name+' が '+p.name+' の攻撃を '+share+' 肩代わり','guard','battle');hurt(r,protect,share,{source:e.name+'（身代わり）'});}
+  const received=hurt(r,p,dmg,{source:e.name});
+  if(p.hp>0&&received>0)for(const a of intentStatuses(r,e))applyStatus(r,p,a.key,a.turns+(['bleed','poison','burn'].includes(a.key)?0:1),a.tier,e.id);
  }
 }
+
 function skillOffer(r,p){
- const k=random(r,LEARNABLE.filter(k=>!p.learned.includes(k)));return k?{id:'learn:'+k,name:'習得：'+SKILLS[k].name,description:SKILLS[k].description,category:'skill'}:null;
+ const k=random(r,R.learnableFor(p).filter(k=>!p.learned.includes(k)));return k?{id:'learn:'+k,name:'習得：'+SKILLS[k].name,description:SKILLS[k].description,category:'skill'}:null;
 }
-function rankOffer(r,p){const k=random(r,trainable(p).filter(k=>rankOf(p,k)<SKILL_RANK_MAX));return k?{id:'rank:'+k,name:'強化：'+SKILLS[k].name,description:'ランク'+rankOf(p,k)+' → '+(rankOf(p,k)+1)+'（ダメージ・回復・盾+3/ランク）',category:'skill'}:null;}
-function rewardChoices(r,p,rare=false){
- let pool=shuffle(r,Object.keys(RELICS).filter(k=>!has(p,k)));let result=[];
- if(rare){const idx=pool.findIndex(k=>RELICS[k].rarity!=='common');if(idx>=0)result.push(...pool.splice(idx,1));}
- result.push(...pool.slice(0,3-result.length));
- return [...result.map(k=>({id:k,name:RELICS[k].name,description:RELICS[k].description,rarity:RELICS[k].rarity,category:'relic'})),skillOffer(r,p),rankOffer(r,p),{id:'gear',name:'追加の装備箱',description:'希少度が抽選された追加装備1個。',category:'gear'},{id:'heal',name:'生命の残光',description:'最大HPの28%回復。'},{id:'shards',name:'残響片',description:'残響片+3。'}].filter(Boolean);
+function rankOffer(r,p){const k=random(r,trainable(p).filter(k=>rankOf(p,k)<SKILL_RANK_MAX));return k?{id:'rank:'+k,name:'強化：'+SKILLS[k].name,description:'ランク'+rankOf(p,k)+' → '+(rankOf(p,k)+1)+'（基礎効果増加）',category:'skill'}:null;}
+function rewardChoices(r,p,quality=false){
+ const opts=[],count= rng(r)<.30?0:1+Math.floor(rng(r)*2),used=new Set();
+ for(let i=0;i<count;i++){const k=relicRoll(r,p,quality);if(k&&!used.has(k)){used.add(k);opts.push({id:k,name:RELICS[k].name,description:RELICS[k].description,rarity:RELICS[k].rarity,category:'relic'});}}
+ const extras=[skillOffer(r,p),rng(r)<.45?rankOffer(r,p):null,{id:'gear',name:'装備箱',description:'ランダム装備0〜2個。',category:'gear'},{id:'shards',name:'残響片',description:'残響片2〜5。'}].filter(Boolean);opts.push(...shuffle(r,extras).slice(0,1+Math.floor(rng(r)*extras.length)));
+ opts.push({id:'heal',name:'生命の残光',description:'最大HPの14%回復。'});return opts;
 }
-function academyChoices(r,p){const opts=[];const used=new Set();for(let i=0;i<3;i++){const choices=LEARNABLE.filter(k=>!p.learned.includes(k)&&!used.has(k));const k=random(r,choices);if(k){used.add(k);opts.push({id:'learn:'+k,name:'習得：'+SKILLS[k].name,description:SKILLS[k].description,category:'skill'});}}
+
+function academyChoices(r,p){const opts=[];const used=new Set();for(let i=0,n=1+Math.floor(rng(r)*3);i<n;i++){const choices=R.learnableFor(p).filter(k=>!p.learned.includes(k)&&!used.has(k));const k=random(r,choices);if(k){used.add(k);opts.push({id:'learn:'+k,name:'習得：'+SKILLS[k].name,description:SKILLS[k].description,category:'skill'});}}
  const rank=rankOffer(r,p);if(rank)opts.push(rank);opts.push({id:'talent',name:'才能の開花',description:'才能ポイント+1。'},{id:'heal',name:'精神の休息',description:'HP30%回復。'});return opts;
 }
 function merchantChoices(r,p){
- const opts=['weapon','armor','accessory'].map(slot=>{const gear=P.generate(r,rng,{min:1,boost:.08,slot});return {id:'buy:'+gear.id,name:P.itemName(gear),description:P.statText(P.effective(gear))+' / T'+gear.tier+(gear.affixes.length?' / '+gear.affixes.join('・'):''),rarity:RARITIES[gear.rarity].id,category:'gear',gear,cost:3+gear.rarity+Math.floor(gear.tier/3)};});
+ const slots=shuffle(r,['weapon','armor','accessory']).slice(0,2+Math.floor(rng(r)*2));if(rng(r)<.35)slots.push(random(r,['weapon','armor','accessory']));const opts=slots.map(slot=>{const gear=P.generate(r,rng,{min:1,boost:.08,slot});return {id:'buy:'+gear.id,name:P.itemName(gear),description:P.statText(P.effective(gear))+' / T'+gear.tier+(gear.affixes.length?' / '+gear.affixes.join('・'):''),rarity:RARITIES[gear.rarity].id,category:'gear',gear,cost:3+gear.rarity+Math.floor(gear.tier/3)};});
  opts.push({id:'heal',name:'簡易薬',description:'残響片1でHP35%回復。',cost:1},{id:'skip',name:'立ち去る',description:'無料。HP12%回復。'});return opts;
 }
 function resolveGrowth(r,p,id,opt){
  if(id.startsWith('learn:')){acquireSkill(r,p,id.slice(6));return true;}
  if(id.startsWith('rank:')){trainSkill(r,p,id.slice(5));return true;}
  if(id==='talent'){p.talentPoints++;return true;}
- if(id==='gear'){loot(r,p,r.node.kind==='boss'?2:0,.06);return true;}
+ if(id==='gear'){for(let i=0,n=Math.floor(rng(r)*3);i<n;i++)loot(r,p,0);return true;}
  if(id.startsWith('buy:')&&opt.gear){if(p.shards>=opt.cost&&p.inventory.length<MAX_BAG){p.shards-=opt.cost;dropGear(r,p,opt.gear);}else log(r,p.name+' は購入不可（残響片不足または所持枠満杯）','info');return true;}
  return false;
 }
@@ -405,11 +401,11 @@ function winCombat(r){
  const boss=r.node.kind==='boss',elite=r.node.kind==='elite';
  log(r,r.node.name+' を突破！','reward');
  for(const p of r.players){
-  if(p.hp===0){p.hp=pct(p,.25);log(r,p.name+' が戦闘後に復帰（傷痕は残る）','heal');}
-  p.shield=p.bleed=p.weaken=p.power=0;
-  p.shards+=(boss?5:elite?4:2)+Math.min(4,statOf(p,'shards'));grantXp(r,p,(boss?120:elite?82:52)+r.floor*3);loot(r,p,boss?2:elite?1:0,boss?.12:elite?.06:0);if(boss)loot(r,p,1,.05);
-  if(has(p,'vigor'))heal(r,p,18);if(statOf(p,'afterHeal'))heal(r,p,statOf(p,'afterHeal'));
-  if(boss)heal(r,p,pct(p,.24));
+  if(p.hp===0){p.hp=pct(p,.25);log(r,p.name+' が戦闘後に復帰（傷痕は残る）','heal','explore');}
+  p.shield=p.bleed=p.weaken=p.power=p.slow=p.poison=p.burn=p.vulnerable=p.haste=0;p.effects={};p.barriers=[];p.hots=[];
+  p.shards+=(boss?5:elite?4:2)+Math.min(4,statOf(p,'shards'));grantXp(r,p,(boss?120:elite?82:52)+r.floor*3);const count=boss?1+Math.floor(rng(r)*3):Math.floor(rng(r)*3);for(let i=0;i<count;i++)loot(r,p,0,boss?.06:elite?.025:0);
+  if(has(p,'vigor'))heal(r,p,3,null,true);if(statOf(p,'afterHeal'))heal(r,p,Math.min(5,statOf(p,'afterHeal')),null,true);
+  if(boss)heal(r,p,pct(p,.12),null,true);
  }
  if(boss){r.bossKills++;r.embers=Math.min(emberMax(r),r.embers+1);log(r,'封印解除：共有灯火+1（上限'+emberMax(r)+'）','reward');}
  completeFloor(r);if(r.limit!==null&&r.floor===r.limit)return finish(r,true,'全封印の解除に成功');
@@ -417,28 +413,35 @@ function winCombat(r){
  setPhase(r,'reward');
 }
 function resolveCombat(r){
- log(r,'── ターン '+r.turn+' ──','turn');
- const context={interceptor:null};
- const actions=alive(r).map(p=>({p,plan:r.plans[p.id]||{skill:'guard',target:null}})).sort((a,b)=>SKILLS[a.plan.skill].order-SKILLS[b.plan.skill].order);
- for(const {p,plan} of actions)doAction(r,p,plan,context);
- if(!enemies(r).length)return winCombat(r);
- for(const e of enemies(r))enemyAction(r,e,context);
- // A lethal bleed tick may trigger phoenix or the practice-mode rescue.
- for(const p of alive(r)){if(p.bleed){hurt(r,p,6,{piercing:true});p.bleed=Math.max(0,p.bleed-1);}p.weaken=Math.max(0,p.weaken-1);p.power=Math.max(0,p.power-1);}
+ log(r,'── ターン '+r.turn+' ──','turn','battle');if(r.turn===(r.node.kind==='boss'?18:13))log(r,'敵が狂化！ ターンごとに攻撃威力が上昇します。','danger','battle');const context={interceptor:null,interceptRate:0};
+ const order=r.initiative.length?r.initiative:[...alive(r),...enemies(r)].map(x=>({id:x.id,enemy:!!x.type}));
+ for(const p of r.players)p._killEnergy=false;
+ for(const u of order){
+  if(!alive(r).length)return finish(r,false,'探索隊全滅');if(!enemies(r).length)return winCombat(r);
+  if(u.enemy){const e=enemies(r).find(x=>x.id===u.id);if(e)enemyAction(r,e,context);}
+  else{const p=alive(r).find(x=>x.id===u.id);if(p)doAction(r,p,r.plans[p.id]||{skill:'guard',target:null},context);}
+ }
+ if(!alive(r).length)return finish(r,false,'探索隊全滅');if(!enemies(r).length)return winCombat(r);
+ for(const p of alive(r)){
+  for(const k of ['bleed','poison','burn'])if(p.effects?.[k])hurt(r,p,dotAmount(p,k,p.effects[k].tier),{piercing:true,source:effectDefs[k][0]+' T'+p.effects[k].tier});
+  if(p.hp>0){for(const h of p.hots||[]){const owner=r.players.find(x=>x.id===h.owner);heal(r,p,h.amount,owner||null,false,{fixed:true});h.turns--;}p.hots=(p.hots||[]).filter(h=>h.turns>0);if(statOf(p,'turnHeal'))heal(r,p,Math.min(2,statOf(p,'turnHeal')));energize(p,R.E_REGEN);}
+  effectTurns(p);p.shield=0;for(const b of p.barriers||[])b.turns--;p.barriers=(p.barriers||[]).filter(b=>b.turns>0&&b.amount>0);
+  for(const k of Object.keys(p.cooldowns)){p.cooldowns[k]--;if(p.cooldowns[k]<=0)delete p.cooldowns[k];}
+ }
  if(!alive(r).length)return finish(r,false,'探索隊全滅');
  for(const e of enemies(r)){
-  if(e.burn){const dealt=Math.min(e.hp,8),owner=r.players.find(p=>p.id===e.burnOwner);e.hp-=dealt;e.burn--;if(owner){owner.stats.damage+=dealt;if(e.hp===0)owner.stats.kills++;}log(r,e.name+' 炎印 '+dealt+' ダメージ','attack');}
-  if(e.hp>0&&e.affix==='regenerate'){const h=Math.min(e.maxHp-e.hp,Math.ceil(e.maxHp*.04));e.hp+=h;if(h)log(r,e.name+' 再生 HP+'+h,'danger');}
+  for(const k of ['burn','poison','bleed'])if(e.effects?.[k]&&e.hp>0){const v=e.effects[k],dealt=Math.min(e.hp,dotAmount(e,k,v.tier)),owner=r.players.find(p=>p.id===v.owner);e.hp-=dealt;if(owner){owner.stats.damage+=dealt;if(!e.hp)owner.stats.kills++;}log(r,e.name+' '+effectDefs[k][0]+' T'+v.tier+' '+dealt+' ダメージ','attack','battle');}
+  if(e.hp>0&&e.affix==='regenerate'){const h=Math.min(e.maxHp-e.hp,Math.ceil(e.maxHp*(e.boss?.004:.012)*e.affixTier));e.hp+=h;if(h)log(r,e.name+' 再生 T'+e.affixTier+' HP+'+h,'danger','battle');}
+  if(e.broken&&r.turn>=e.breakUntil){e.broken=false;e.poise=0;e.breakSkip=false;log(r,e.name+' の体勢が回復','guard','battle');}effectTurns(e);
  }
  if(!enemies(r).length)return winCombat(r);
- if(r.turn>=(r.node.kind==='boss'?22:18))return finish(r,false,'終淵の侵食に耐えられなかった');
- for(const e of enemies(r)){if(e.broken){e.broken=false;e.poise=0;}e.vulnerable=Math.max(0,e.vulnerable-1);e.sap=Math.max(0,e.sap-1);}
- for(const p of r.players){p.shield=0;if(p.hp>0){energize(p,1);if(statOf(p,'turnHeal'))heal(r,p,statOf(p,'turnHeal'));}for(const k of Object.keys(p.cooldowns)){p.cooldowns[k]--;if(p.cooldowns[k]<=0)delete p.cooldowns[k];}}
- r.turn++;setPhase(r,'combat');assignIntents(r);
- if(r.turn===(r.node.kind==='boss'?10:9))log(r,'敵が狂化！ 以後、毎ターン攻撃力が上昇する','danger');
+ if(r.turn>=(r.node.kind==='boss'?30:23))return finish(r,false,'終淵の侵食に耐えられなかった');
+ r.turn++;for(const e of enemies(r))e.currentTurn=r.turn;setPhase(r,'combat');assignIntents(r);initiative(r);
 }
+
 function options(r,p){
  switch(r.phase){
+ case 'prepare':return [{id:'ready',name:'準備完了',description:'装備・才能・スキルを調整してから全員で進む。'}];
  case 'route':return currentFloor(r).nodes.map(n=>({id:n.id,name:n.name,description:n.description,kind:n.kind,types:n.types||[]}));
  case 'reward':case 'merchant':case 'academy':return r.offers[p.id]||[];
  case 'checkpoint':return [{id:'continue',name:'無窮へ進む',description:'次の4階層へ。難度と装備ランクが上昇。'},{id:'retreat',name:'灯火を持ち帰る',description:'現在の突破階層を記録して遠征成功。'}];
@@ -450,6 +453,7 @@ function options(r,p){
  }
 }
 function choose(r,p,seq,id){
+ if(r.phase==='prepare'&&seq===r.seq&&Date.now()<r.deadline&&id==='unready'){delete r.choices[p.id];return;}
  if(seq!==r.seq||Date.now()>=r.deadline||!options(r,p).some(x=>x.id===id))throw Error('今はその選択ができません');
  const opt=options(r,p).find(x=>x.id===id);
  if(opt.cost&&p.shards<opt.cost)throw Error('残響片が不足しています');
@@ -465,13 +469,14 @@ function choose(r,p,seq,id){
  }
  r.choices[p.id]=id;if(r.players.every(x=>Object.hasOwn(r.choices,x.id)))resolve(r);
 }
-function prepare(r,p){p.prepared=Math.max(p.prepared,2);log(r,p.name+' が次の戦闘に備えた','reward');}
+function prepare(r,p){p.prepared=Math.max(p.prepared,8);log(r,p.name+' が次の戦闘に備えた','reward');}
 function kindle(r,p,cost){
  if(p.shards>=cost&&r.embers<emberMax(r)){p.shards-=cost;r.embers++;log(r,p.name+' が灯火を補充（共有 '+r.embers+'/'+emberMax(r)+'）','reward');}
  else {heal(r,p,pct(p,.18));log(r,p.name+' は灯火を補充できないため回復','info');}
 }
 function resolve(r){
  if(r.phase==='combat')return resolveCombat(r);
+ if(r.phase==='prepare')return setPhase(r,'route');
  if(r.phase==='checkpoint'){const cont=r.players.filter(p=>r.choices[p.id]==='continue').length;if(cont>r.players.length/2)return advance(r,true);return finish(r,true,'無窮遠征から帰還');}
  if(r.phase==='route'){
   const nodes=currentFloor(r).nodes,votes={};for(const p of r.players){const id=r.choices[p.id]||nodes[0].id;votes[id]=(votes[id]||0)+1;}
@@ -482,12 +487,12 @@ function resolve(r){
   const id=r.choices[p.id]||fallback;const opt=options(r,p).find(x=>x.id===id);if(!opt)continue;
   log(r,p.name+'：'+opt.name,'action');
   switch(r.phase){
-   case 'reward':if(id==='heal')heal(r,p,pct(p,.28));else if(id==='shards')p.shards+=3;else if(!resolveGrowth(r,p,id,opt))acquire(r,p,id);break;
+   case 'reward':if(id==='heal')heal(r,p,pct(p,.14));else if(id==='shards')p.shards+=2+Math.floor(rng(r)*4);else if(!resolveGrowth(r,p,id,opt))acquire(r,p,id);break;
    case 'academy':if(id==='heal')heal(r,p,pct(p,.30));else resolveGrowth(r,p,id,opt);break;
    case 'merchant':if(id==='heal'&&p.shards>=1){p.shards--;heal(r,p,pct(p,.35));}else if(id==='skip')heal(r,p,pct(p,.12));else resolveGrowth(r,p,id,opt);break;
    case 'camp':if(id==='rest')heal(r,p,pct(p,.42));else if(id==='repair'){repair(r,p);heal(r,p,pct(p,.22));}else{prepare(r,p);heal(r,p,pct(p,.15));}break;
    case 'forge':if(id==='temper'&&p.shards>=3){p.shards-=3;p.atkBonus+=5;}else if(id==='armor'&&p.shards>=3){p.shards-=3;hpUp(r,p,12);}else if(id==='kindle')kindle(r,p,4);else if(id==='refine'&&p.shards>=4&&refineGear(r,p))p.shards-=4;else heal(r,p,pct(p,.18));break;
-   case 'cache':if(id==='relic')randomRelic(r,p);else if(id==='gear'){loot(r,p,2);loot(r,p,0);}else if(id==='shards')p.shards+=4;else heal(r,p,pct(p,.30));break;
+   case 'cache':if(id==='relic')randomRelic(r,p);else if(id==='gear'){for(let i=0,n=1+Math.floor(rng(r)*3);i<n;i++)loot(r,p,0,.025);}else if(id==='shards')p.shards+=4;else heal(r,p,pct(p,.30));break;
    case 'event':{
     const k=r.node.event;
     if(opt.actions){if(opt.cost&&p.shards<opt.cost)heal(r,p,pct(p,.12));else {if(opt.cost&&!opt.actions.some(x=>x.type==='kindle'))p.shards-=opt.cost;eventEffects(r,p,opt.actions);}break;}
@@ -513,11 +518,45 @@ function eventEffects(r,p,actions){
 }
 function rematch(r){
  if(r.phase!=='result')throw Error('遠征終了後に実行できます');
- r.players.forEach(resetPlayer);r.mode='story';r.limit=36;r.cleared=0;r.bossKills=0;r.gearSeq=0;r.emberMax=3;r.phase='lobby';r.seq++;r.deadline=0;r.floor=0;r.act=1;r.turn=0;r.embers=2;r.map=[];r.path=[];r.node=null;r.enemies=[];r.plans={};r.locked={};r.choices={};r.offers={};r.log=[];r.logSeq=0;r.result=null;r.started=0;r.ended=0;
+ r.players.forEach(resetPlayer);r.mode='story';r.limit=36;r.cleared=0;r.bossKills=0;r.gearSeq=0;r.emberMax=3;r.phase='lobby';r.seq++;r.deadline=0;r.floor=0;r.act=1;r.turn=0;r.embers=2;r.map=[];r.path=[];r.node=null;r.enemies=[];r.plans={};r.locked={};r.choices={};r.offers={};r.log=[];r.battleLog=[];r.initiative=[];r.logSeq=0;r.result=null;r.started=0;r.ended=0;
+}
+function targetLabel(t){return {self:'自分',ally:'味方1人',party:'味方全員',enemy:'敵1体',allEnemies:'敵全体',weakest:'最も負傷した味方',down:'戦闘不能者'}[t]||t;}
+function previews(p,r,k){const s=SKILLS[k];return (s.effects||[]).map(base=>{const o=upgradedOp(p,k,base);let text='';
+ switch(o.type){
+ case 'hit':{const f=attackFormula(p,null,attackPower(p)+o.value,k,o);text='ダメージ '+f.normal+'（会心 '+f.crit+' / '+f.critRate+'%）・崩し '+breakValue(p,o.points)+'（敵の状態・障壁前）';if(o.execute)text+=' / 敵HP35%以下 基礎+'+o.execute;if(o.lowBonus)text+=' / 自身HP50%以下 基礎+'+o.lowBonus;break;}
+ case 'heal':text='即時HP '+healingValue(p,o.value,k);break;case 'hot':text='持続HP '+healingValue(p,o.value,k,true)+'/T × '+o.duration+'T';break;case 'shield':text=(o.duration>1?'持続盾 ':'即時盾 ')+shieldValue(p,o.value,k)+' / '+(o.duration||1)+'T';break;
+ case 'energy':text='E +'+o.value;break;case 'injury':text='HP消費 '+Math.ceil(p.maxHp*o.value);break;case 'revive':text='HP '+Math.round(o.value*100)+'%で蘇生 / 灯火1';break;case 'intercept':text='各味方のダメージ '+o.value+'%肩代わり（行動後〜T終了）';break;
+ case 'cooldown':text='CD -'+o.value+'T';break;case 'strip':text='障壁 -'+o.value;break;case 'cleanse':text=o.value>=2?'全弱体解除':'出血解除';break;
+ default:{const tier=o.tier||1,rate=tierRate(o.type,tier);text=(effectDefs[o.type]?.[0]||o.type)+' T'+tier+' / '+o.value+'T'+(rate?'（'+(o.type==='power'||o.type==='slow'||o.type==='haste'?rate+'':Math.round(rate*100)+'%')+'）':'');break;}
+ }return {text,target:targetLabel(o.target),type:o.type};});}
+function fullStats(p){
+ const m=P.stats(p),[speedMin,speedMax]=speedRange(p);
+ return {attack:attackPower(p),maxHp:p.maxHp,maxEnergy:p.maxEnergy,defense:(m.armor||0)+(has(p,'iron')?3:0),shieldBonus:Math.min(45,m.shield||0)+(has(p,'brace')?4:0),healBonus:Math.min(125,(m.heal||0)+(has(p,'medic')?15:0)),hotBonus:Math.min(100,(m.hot||0)+(has(p,'medic')?15:0)),crit:Math.min(65,m.crit||0),breakBonus:Math.min(2,(m.break||0)+(has(p,'spark')?1:0)),speedMin,speedMax,regen:R.E_REGEN,startEnergy:Math.min(p.maxEnergy,R.E_START+(has(p,'reservoir')?5:0)+p.prepared+Math.min(15,m.startEnergy||0)),startCharge:Math.min(2,m.startCharge||0),damageBonus:Math.min(50,m.damage||0),bossBonus:Math.min(45,m.boss||0),vulnerableBonus:Math.min(45,(m.vulnDamage||0)+(has(p,'lucky')?15:0)),breakDamageBonus:Math.min(45,(m.breakDamage||0)+(has(p,'rupture')?20:0)),highCostBonus:(m.highCost||0)+(has(p,'crucible')?5:0),lifeSteal:Math.min(3,(m.lifesteal||0)+(has(p,'blood')?1:0)),turnHeal:Math.min(2,m.turnHeal||0),afterHeal:Math.min(5,m.afterHeal||0)+(has(p,'vigor')?3:0),startShield:(m.startShield||0)+(has(p,'ward')?12:0),dotGuard:m.bleedGuard||0,xpBonus:Math.min(100,m.xp||0),shardBonus:Math.min(4,m.shards||0),roleHeal:isHealer(p)?100:50,roleHot:isHealer(p)?100:25,mods:m};
+}
+function skillTargetPreview(p,e,k){
+ const actor={...p,effects:{...p.effects}},target={...e,effects:{...e.effects}},result=[];
+ for(const base of SKILLS[k].effects||[]){const o=upgradedOp(actor,k,base);
+  if(o.type==='injury'){actor.hp=Math.max(1,actor.hp-Math.ceil(actor.maxHp*o.value));continue;}
+  if(o.type==='strip'&&(o.target==='enemy'||o.target==='allEnemies')){target.shield=Math.max(0,target.shield-o.value);continue;}
+  if(o.type==='vulnerable'&&['enemy','allEnemies'].includes(o.target)){target.vulnerable=o.value;target.effects.vulnerable={tier:Math.max(target.effects.vulnerable?.tier||0,o.tier||1),turns:o.value};}
+  if(o.type==='power'&&['self','party'].includes(o.target)){actor.power=o.value;actor.effects.power={tier:o.tier||1,turns:o.value};}
+  if(o.type==='hit'){const f=attackFormula(actor,target,attackPower(actor)+o.value,k,o),block=Math.min(f.normal,target.shield);result.push({normal:Math.max(0,f.normal-target.shield),crit:Math.max(0,f.crit-target.shield),critRate:f.critRate,raw:f.normal,block,break:target.broken?0:breakValue(actor,o.points)});target.shield-=block;target.hp=Math.max(0,target.hp-Math.max(0,f.normal-block));}
+ }return result;
+}
+function incomingForecast(r){
+ const out=Object.fromEntries(r.players.map(p=>[p.id,{}])),copies=Object.fromEntries(r.players.map(p=>[p.id,{...p,barriers:(p.barriers||[]).map(b=>({...b}))}]));
+ const order=r.initiative.filter(x=>x.enemy).map(x=>r.enemies.find(e=>e.id===x.id)).filter(Boolean);
+ for(const e of order){if(!e.hp||!e.intent||e.breakSkip)continue;for(const id of e.intent.targets){const q=copies[id];if(!q?.hp)continue;const f=defenseResult(q,intentDamage(e));let left=f.blocked,t=Math.min(q.shield,left);q.shield-=t;left-=t;for(const b of q.barriers){const used=Math.min(b.amount,left);b.amount-=used;left-=used;}f.damage=Math.min(q.hp,f.damage);q.hp-=f.damage;out[id][e.id]=f;}}
+ return out;
 }
 function view(r,p){
- return {id:r.id,host:r.host,me:p.id,practice:r.practice,phase:r.phase,seq:r.seq,deadline:r.deadline,seconds:r.seconds,difficulty:r.difficulty,mode:r.mode,limit:r.limit,cleared:r.cleared,bossKills:r.bossKills,floor:r.floor,act:r.act,turn:r.turn,embers:r.embers,emberMax:emberMax(r),map:r.map,path:r.path,node:r.node,enemies:r.enemies,
-  players:r.players.map(({token,inventory,lastChat,...x})=>({...x,attack:attackPower(r.players.find(z=>z.id===x.id)),mods:P.stats(x.id===p.id?p:r.players.find(z=>z.id===x.id)),gearSummary:P.equipped(r.players.find(z=>z.id===x.id)).map(i=>({id:i.id,name:P.itemName(i),rarity:i.rarity,slot:i.slot,stats:P.effective(i)})),inventory:x.id===p.id?inventory.map(i=>({...i,name:P.itemName(i),effective:P.effective(i),salvage:P.value(i)})):undefined,availableSkills:skillList(x),xpNeed:R.xpNeed(x.level),plan:r.plans[x.id]||null,locked:!!r.locked[x.id],choice:r.choices[x.id]||null})), 
-  options:options(r,p),log:r.log,chat:r.chat,seed:r.seed,started:r.started,ended:r.ended,result:r.result};
+ const summary=r.players.map(q=>{const {token,inventory,lastChat,_killEnergy,_skill,...x}=q;return {...x,attack:attackPower(q),mods:P.stats(q),fullStats:fullStats(q),statuses:effectDetails(q),speed:speedRange(q),gearSummary:P.equipped(q).map(i=>({id:i.id,name:P.itemName(i),rarity:i.rarity,slot:i.slot,stats:P.effective(i)})),inventory:q.id===p.id?inventory.map(i=>({...i,name:P.itemName(i),effective:P.effective(i),salvage:P.value(i)})):undefined,availableSkills:skillList(q),knownSkills:R.knownSkills(q),xpNeed:R.xpNeed(q.level),plan:r.plans[q.id]||null,locked:!!r.locked[q.id],choice:r.choices[q.id]||null};});
+ const es=r.enemies.map(e=>({...e,statuses:effectDetails(e),speedRange:speedRange(e),previewDamage:intentDamage(e),intentStatuses:intentStatuses(r,e),affixDescription:affixDetail(e)}));
+ const skills=[...new Set([...R.knownSkills(p),CLASSES[p.classId].ultimate,...options(r,p).filter(o=>o.id.startsWith('learn:')||o.id.startsWith('rank:')).map(o=>o.id.split(':')[1])])];const skillPreviews=Object.fromEntries(skills.map(k=>[k,previews(p,r,k)]));
+ const targetPreviews=Object.fromEntries(skills.filter(k=>SKILLS[k].effects?.some(o=>o.type==='hit')).map(k=>[k,Object.fromEntries(r.enemies.filter(e=>e.hp>0).map(e=>[e.id,skillTargetPreview(p,e,k)]))]));
+ const incomingByPlayer=incomingForecast(r),incoming=incomingByPlayer[p.id]||{};
+ return {id:r.id,host:r.host,me:p.id,practice:r.practice,phase:r.phase,seq:r.seq,deadline:r.deadline,seconds:r.seconds,prepSeconds:r.prepSeconds,difficulty:r.difficulty,mode:r.mode,limit:r.limit,cleared:r.cleared,bossKills:r.bossKills,floor:r.floor,act:r.act,turn:r.turn,embers:r.embers,emberMax:emberMax(r),map:r.map,path:r.path,node:r.node,enemies:es,players:summary,skillPreviews,targetPreviews,incoming,incomingByPlayer,initiative:r.initiative,options:options(r,p).map(o=>{const k=o.id.startsWith('learn:')||o.id.startsWith('rank:')?o.id.split(':')[1]:null;if(!k)return o;const preview=o.id.startsWith('rank:')?previews({...p,skillRanks:{...p.skillRanks,[k]:rankOf(p,k)+1}},r,k):previews(p,r,k);return {...o,preview};}),log:r.log,battleLog:r.battleLog,chat:r.chat,seed:r.seed,started:r.started,ended:r.ended,result:r.result};
 }
-module.exports={player,room,start,rematch,view,choose,planning,lock,resolve,enter,makeMap,acquire,hurt,heal,attackPower,alive,enemies,validatePlan,skillList,options,assignIntents,rng,finish,buildAction,grantXp,acquireSkill,trainSkill,dropGear,loot,eventEffects,ensureMap,advance,recompute};
+function affixDetail(e){const n=e.affixTier||1;return ({armored:'開始障壁 最大HPの'+6*n+'%',frenzy:'攻撃威力 +'+8*n+'%',regenerate:'毎ターン最大HPの'+((e.boss?.4:1.2)*n).toFixed(1)+'%回復',tenacious:'体勢耐性 +'+4*n,cursed:'攻撃でHPダメージ時 出血T'+n+' / 2T'})[e.affix]||'';}
+
+module.exports={player,room,start,rematch,view,choose,planning,lock,resolve,enter,makeMap,acquire,hurt,heal,attackPower,alive,enemies,validatePlan,skillList,options,assignIntents,rng,finish,buildAction,grantXp,acquireSkill,trainSkill,dropGear,loot,eventEffects,ensureMap,advance,recompute,initiative,previews,applyStatus,effectDetails,defenseResult,breakValue,attackFormula};
