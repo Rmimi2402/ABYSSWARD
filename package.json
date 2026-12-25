@@ -1,0 +1,13 @@
+{
+  "name": "abyssward",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Cooperative turn-based roguelike RPG",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

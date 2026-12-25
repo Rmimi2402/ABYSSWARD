@@ -1,0 +1,39 @@
+'use strict';
+const R=require('./public/rules');
+const SCALE_KEYS=new Set(['atk','hp','armor','shield','afterHeal','turnHeal','lifesteal','lowAtk','highCost','startShield']);
+const FIXED_KEYS=new Set(['break','energy','startEnergy','startCharge','shards','bleedGuard']);
+const add=(out,stats,mult=1)=>{for(const [k,v] of Object.entries(stats||{}))out[k]=(out[k]||0)+v*mult;return out;};
+function effective(item){
+ const result={...item.stats};
+ for(const [k,v] of Object.entries(item.stats))if(SCALE_KEYS.has(k))result[k]=v+(item.refine||0)*Math.max(1,Math.ceil(v*.11));
+ return result;
+}
+function equipped(p){return Object.values(p.equipment||{}).filter(Boolean).map(id=>p.inventory.find(x=>x.id===id)).filter(Boolean);}
+function stats(p){
+ const out={};add(out,R.CLASSES[p.classId].passiveStats);
+ for(const k of p.relics||[])add(out,R.RELICS[k]?.stats);
+ for(const item of equipped(p))add(out,effective(item));
+ for(const [k,rank] of Object.entries(p.talents||{})){
+  const t=R.TALENTS[k];if(!t)continue;add(out,t.each,rank);if(t.step)add(out,t.step,Math.floor(rank/3));if(t.six)add(out,t.six,Math.floor(rank/6));
+ }
+ return out;
+}
+function stat(p,k){return stats(p)[k]||0;}
+function itemName(item){const t=R.GEAR[item.template],r=R.RARITIES[item.rarity];return (item.refine?'+'+item.refine+' ':'')+r.name+'・'+t.name;}
+function statText(s){return Object.entries(s).map(([k,v])=>R.STAT_LABELS[k]+' +'+v).join(' / ');}
+function generate(r,rng,{min=0,boost=0,slot=null}={}){
+ const pool=Object.values(R.GEAR).filter(x=>!slot||x.slot===slot),t=pool[Math.floor(rng(r)*pool.length)];
+ const tier=Math.max(1,Math.ceil(r.floor/4)+(rng(r)<.13?1:0)),roll=rng(r)+Math.min(.16,Math.max(0,(tier-1)*.009))+boost;
+ const rank=Math.min(4,Math.max(min,roll>=.985?4:roll>=.88?3:roll>=.67?2:roll>=.36?1:0));
+ const rarity=R.RARITIES[rank],out={},affixes=[];
+ const scale=(k,v)=>FIXED_KEYS.has(k)?v:Math.max(1,Math.round(v*rarity.mult*(SCALE_KEYS.has(k)?1+.45*(tier-1):1+.055*(tier-1))*(.88+rng(r)*.24)));
+ for(const [k,v] of Object.entries(t.stats))out[k]=scale(k,v);
+ const available=[...R.AFFIXES];for(let i=0;i<rarity.affixes;i++){
+  const affix=available.splice(Math.floor(rng(r)*available.length),1)[0];affixes.push(affix.name);
+  for(const [k,v]of Object.entries(affix.stats))out[k]=(out[k]||0)+scale(k,v);
+ }
+ return {id:'g'+(++r.gearSeq),template:t.id,slot:t.slot,tier,rarity:rank,stats:out,affixes,refine:0};
+}
+function slotsFor(item){return item.slot==='accessory'?['accessory1','accessory2']:[item.slot];}
+function value(item){return 1+item.rarity+Math.floor(item.tier/4)+(item.refine||0);}
+module.exports={effective,equipped,stats,stat,itemName,statText,generate,slotsFor,value};
