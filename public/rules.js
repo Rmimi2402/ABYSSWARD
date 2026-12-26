@@ -109,5 +109,8 @@
  const base={CLASSES,SKILLS,COMMON,RELICS,ENEMIES,ENCOUNTERS,ELITES,BOSSES,ACTS,EVENTS,CAMP,FORGE,CACHE,DIFFICULTY,FLOORS:12,MAX_EMBERS:3};
  const expand=typeof module==='object'&&module.exports?require('./expansion'):globalThis.ExpandAbyssward;
  const rebalance=typeof module==='object'&&module.exports?require('./rebalance'):globalThis.RebalanceAbyssward;
- return rebalance(expand(base));
+ const v4=typeof module==='object'&&module.exports?require('./v4'):globalThis.ReworkAbyssward;
+ const v41=typeof module==='object'&&module.exports?require('./v41'):globalThis.ExpandAbyssward41;
+ const v42=typeof module==='object'&&module.exports?require('./v42'):globalThis.ExpandAbyssward42;
+ return v42(v41(v4(rebalance(expand(base)))));
 });

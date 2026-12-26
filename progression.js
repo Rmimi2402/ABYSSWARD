@@ -1,7 +1,7 @@
 'use strict';
 const R=require('./public/rules');
 const SCALE_KEYS=new Set(['atk','hp','armor','shield','afterHeal','turnHeal','lifesteal','lowAtk','highCost','startShield']);
-const FIXED_KEYS=new Set(['break','energy','startEnergy','startCharge','lifesteal','turnHeal','afterHeal','shards','bleedGuard']);
+const FIXED_KEYS=new Set(['break','energy','startEnergy','startCharge','lifesteal','turnHeal','afterHeal','shards','bleedGuard','paidRefund']);
 const add=(out,stats,mult=1)=>{for(const [k,v] of Object.entries(stats||{}))out[k]=(out[k]||0)+v*mult;return out;};
 function effective(item){
  const result={...item.stats};
