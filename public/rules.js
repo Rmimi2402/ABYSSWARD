@@ -112,5 +112,8 @@
  const v4=typeof module==='object'&&module.exports?require('./v4'):globalThis.ReworkAbyssward;
  const v41=typeof module==='object'&&module.exports?require('./v41'):globalThis.ExpandAbyssward41;
  const v42=typeof module==='object'&&module.exports?require('./v42'):globalThis.ExpandAbyssward42;
- return v42(v41(v4(rebalance(expand(base)))));
+ const v43=typeof module==='object'&&module.exports?require('./v43'):globalThis.ExpandAbyssward43;
+ const v44=typeof module==="object"&&module.exports?require("./v44"):globalThis.ExpandAbyssward44;
+ const v45=typeof module==="object"&&module.exports?require("./v45"):globalThis.ExpandAbyssward45;
+ return v45(v44(v43(v42(v41(v4(rebalance(expand(base))))))));
 });

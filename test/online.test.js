@@ -4,12 +4,12 @@ test('HTTP two-player room, class, ready, chat, route, plan, lock and reconnect'
  server.listen(0,'127.0.0.1');await once(server,'listening');const base='http://127.0.0.1:'+server.address().port;
  const call=async body=>{const res=await fetch(base+'/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return {status:res.status,...await res.json()};};
  try{
-  for(const url of ['/','/style.css','/expansion.js','/rebalance.js','/v4.js','/v41.js','/v42.js','/rules.js','/client.js'])assert.equal((await fetch(base+url)).status,200);
+  for(const url of ['/','/style.css','/expansion.js','/rebalance.js','/v4.js','/v41.js','/v42.js','/v43.js','/v44.js','/v45.js','/rules.js','/client.js'])assert.equal((await fetch(base+url)).status,200);
   const a=await call({action:'create',name:'Alice'}),room=a.state.id;
   const b=await call({action:'join',name:'Bob',room});assert.equal(b.status,200);
   const req=(p,action,extra={})=>call({room,token:p.token,action,...extra});
   assert.equal((await req(a,'start')).status,400);assert.equal((await req(a,'class',{classId:'arcanist'})).status,200);assert.equal((await req(b,'class',{classId:'warden'})).status,200);await req(b,'ready');
-  let s=(await req(a,'start',{difficulty:'abyss',seconds:45})).state;assert.equal(s.phase,'prepare');assert.equal(s.players[1].maxHp,96);await req(a,'choose',{seq:s.seq,choice:'ready'});s=(await req(b,'choose',{seq:s.seq,choice:'ready'})).state;assert.equal(s.phase,'route');
+  let s=(await req(a,'start',{difficulty:'abyss',seconds:45,stepSeconds:2})).state;assert.equal(s.phase,'prepare');assert.equal(s.stepSeconds,2);assert.equal(s.players[1].maxHp,96);await req(a,'choose',{seq:s.seq,choice:'ready'});s=(await req(b,'choose',{seq:s.seq,choice:'ready'})).state;assert.equal(s.phase,'route');
   await req(a,'chat',{message:'<script>alert(1)</script> 作戦会議'});let bs=(await req(b,'state')).state;assert.equal(bs.chat[0].name,'Alice');
   const opt=s.options[0].id;await req(a,'choose',{seq:s.seq,choice:opt});s=(await req(b,'choose',{seq:s.seq,choice:opt})).state;assert.equal(s.phase,'combat');
   assert.equal((await req(a,'plan',{seq:s.seq,plan:{skill:'mend',target:b.state.me}})).status,400);
@@ -17,9 +17,10 @@ test('HTTP two-player room, class, ready, chat, route, plan, lock and reconnect'
   const randomPlan=await req(a,'plan',{seq:s.seq,plan:{skill:'storm',target:null}});assert.equal(randomPlan.status,200);bs=(await req(b,'state')).state;assert.equal(bs.players[0].plan.skill,'storm');assert.equal(bs.players[0].plan.target,null);
   await req(a,'plan',{seq:s.seq,plan:{skill:'strike',target}});bs=(await req(b,'state')).state;assert.equal(bs.players[0].plan.skill,'strike');
   await req(a,'lock',{seq:s.seq});bs=(await req(b,'state')).state;assert.equal(bs.players[0].locked,true);assert.equal(bs.seq,s.seq);
-  await req(b,'plan',{seq:s.seq,plan:{skill:'strike',target}});s=(await req(b,'lock',{seq:s.seq})).state;assert.equal(s.phase,'resolving');assert.equal(s.resolution.index,0);await new Promise(r=>setTimeout(r,1750));s=(await req(a,'state')).state;assert.equal(s.phase,'resolving');assert.equal(s.resolution.index,1);assert.ok(s.resolution.active);
+  await req(b,'plan',{seq:s.seq,plan:{skill:'strike',target}});s=(await req(b,'lock',{seq:s.seq})).state;assert.equal(s.phase,'resolving');assert.equal(s.resolution.index,0);await new Promise(r=>setTimeout(r,2300));s=(await req(a,'state')).state;assert.equal(s.phase,'resolving');assert.equal(s.resolution.index,1);assert.ok(s.resolution.active);
   const reconnect=(await req(a,'state')).state;assert.equal(reconnect.me,a.state.me);assert.equal(reconnect.seq,s.seq);assert.ok(reconnect.players.every(p=>!('token' in p)));
   assert.equal((await call({action:'state',room,token:'bad'})).code,'SESSION_GONE');
+  let vote=(await req(a,'disband',{runId:s.runId,vote:true})).state;assert.equal(vote.disband.votes.length,1);assert.equal(vote.phase,'resolving');vote=(await req(b,'disband',{runId:s.runId,vote:true})).state;assert.equal(vote.phase,'result');assert.equal(vote.result.abandoned,true);assert.equal(vote.result.win,false);
  }finally{await new Promise((res,rej)=>server.close(e=>e?rej(e):res()));}
 });
 test('HTTP six-player capacity and seventh rejection',async()=>{

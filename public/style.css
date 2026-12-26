@@ -49,3 +49,71 @@ dialog{color:var(--ink);background:#142132;border:1px solid #526b7f;border-radiu
 .battle-resource{padding:7px 11px;background:#172535;border:1px solid #48617a;border-radius:9px;margin:8px 0}.battle-resource small{display:block;color:#bac6d7;font-size:12px}.resource-info{font-size:11px;color:#d4c8f5;margin:7px 0;line-height:1.5}
 
 .random-target-hint{border-left:3px solid var(--accent, #b7a2ed);padding-left:10px;font-weight:600;color:var(--text, #e8e3f4)}
+
+/* v4.3: clear turn order and independent chat access without scrolling past logs. */
+.order-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px}
+.order-item{min-width:0;display:grid;grid-template-columns:24px minmax(0,1fr) 44px;gap:7px;padding:8px;align-items:center;min-height:63px}
+.order-position{font-size:13px;line-height:1;font-weight:800;color:var(--muted);text-align:center}
+.order-main{min-width:0;display:flex;flex-direction:column;gap:2px}
+.order-main b{font-size:13px;line-height:1.3;overflow-wrap:anywhere;white-space:normal}
+.order-main small{font-size:10px;line-height:1.2;color:#c1d6dd}
+.order-roll{display:grid;justify-items:center;min-width:0;line-height:1.15;gap:4px}
+.order-item .order-roll strong{font-size:23px;grid-column:auto;font-variant-numeric:tabular-nums;color:#f6d69c}
+.order-roll small{font-size:10px;white-space:nowrap}
+.order-item.enemy-order .order-main small{color:#f3b6bd}
+.order-item.current-action{outline:2px solid #d0b7ff;background:#51476d}
+.order-item.action-done{opacity:.52}
+.party-list.dense .party-card{padding:9px;gap:4px;margin-bottom:7px}
+.party-list.dense .party-growth{gap:4px}
+.party-list.dense .party-name,.enemy-top>div{min-width:0}
+.enemy-grid.crowded{grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr))}
+.enemy-grid.crowded .enemy-card{min-width:0;padding:10px}
+.enemy-grid.crowded .enemy-top h3{font-size:14px;line-height:1.3;overflow-wrap:anywhere}
+.enemy-grid.crowded .meter-label strong{font-variant-numeric:tabular-nums}
+.activity-column{display:block;min-width:0}
+.activity-column .activity{min-width:0}
+.activity-column .log{height:clamp(240px,58vh,580px)}
+.chat-dock{position:fixed;z-index:18;right:16px;bottom:14px;width:min(365px,calc(100vw - 32px));display:flex;flex-direction:column;align-items:stretch;gap:8px;pointer-events:none}
+.chat-dock>*{pointer-events:auto}
+.chat-toggle{align-self:flex-end;min-width:138px;padding:10px 15px;box-shadow:0 5px 20px #0008}
+.chat-panel{box-shadow:0 8px 30px #0009;min-width:0;order:-1}
+.chat-panel .chat{height:clamp(115px,30vh,340px)}
+.chat-panel .panel-heading{margin-bottom:8px}
+.chat-panel .panel-heading button{font-size:12px;padding:5px 8px}
+.chat-panel form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+.chat-panel input{min-width:0;width:100%}
+.chat-panel .quick-chat{flex-wrap:wrap}
+.chat-panel[hidden],#disband-open[hidden]{display:none!important}
+.vote-progress{display:flex;align-items:center;justify-content:space-between;margin:15px 0;padding:12px;background:#201f34;border:1px solid #605578;border-radius:9px}
+.vote-members{display:grid;gap:7px;margin:12px 0}
+.vote-members>div{display:flex;justify-content:space-between;align-items:center;padding:8px;background:var(--dim);border-radius:6px;gap:10px}
+.danger-button{border-color:#8d5661;color:#ffd2d1;background:#412831}
+.danger-button:hover{background:#613747}
+#disband-content{padding:16px}
+#disband-content .danger-button{width:100%;margin-top:8px}
+.slot-badge{background:#304b59;border:1px solid #6aa2b5;color:#d5f6ff;margin-left:5px}
+.refine-preview,.rank-milestone{border:1px solid #354b58;border-radius:7px;background:#121d29;padding:8px;margin:8px 0;color:#bad1da;font-size:12px}
+.supply-card button{display:block;width:100%;margin-top:9px}
+.resolve-header #resolution-clock{font-size:12px;color:#c8b8ff}
+@media(min-width:1151px){.activity-column{position:sticky;top:12px;align-self:start}.game-grid{grid-template-columns:minmax(222px,270px) minmax(0,1fr) minmax(270px,330px)}}
+@media(min-width:1700px){main{max-width:1920px}.game-grid{grid-template-columns:245px minmax(0,1fr) 295px 315px}.chat-dock{position:sticky;top:12px;right:auto;bottom:auto;width:auto;align-self:start}.chat-toggle{width:100%}.chat-panel{order:0;box-shadow:none}.chat-panel .chat{height:clamp(220px,43vh,500px)}}
+@media(max-width:1150px){.activity-column{grid-column:1/-1}.activity-column .log{height:260px}}
+@media(max-width:720px){.order-list{grid-template-columns:repeat(2,minmax(0,1fr))}.order-item{grid-template-columns:18px minmax(0,1fr) 38px;padding:6px;gap:4px}.order-main b{font-size:12px}.order-item .order-roll strong{font-size:19px}.chat-dock{right:10px;bottom:10px;width:min(350px,calc(100vw - 20px))}.chat-toggle{min-width:112px;padding:8px 12px}.enemy-grid.crowded{grid-template-columns:repeat(auto-fit,minmax(min(182px,100%),1fr))}.party-list.dense .party-card{padding:8px}.activity-column .log{height:230px}}
+@media(max-width:360px){.order-list{grid-template-columns:1fr}}
+
+/* v4.3.2: current build slots and separated skill cards */
+.skill-loadout-summary{padding:12px;background:#132b30;border:1px solid #4a8878;border-radius:10px;margin:10px 0}
+.loadout-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}.loadout-heading h3{margin:0;color:#c6f0df;font-size:15px}.loadout-slots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.loadout-slot{display:flex;flex-direction:column;justify-content:center;gap:4px;border:1px solid #427768;border-radius:7px;background:#1a3738;padding:9px;min-width:0;min-height:82px}.loadout-slot small{color:#a9dec9;font-size:11px}.loadout-slot strong{font-size:13px;color:#e4fff1;line-height:1.4}.loadout-slot span{color:#b7d1cc;font-size:11px}.loadout-slot.empty{border-style:dashed;border-color:#657688;background:#172435}.loadout-slot.empty strong,.loadout-slot.empty small,.loadout-slot.empty span{color:#9daebf}
+.skill-filter{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}.skill-filter button{font-size:12px;padding:8px 10px}
+.skill-set-section{margin:16px 0}.skill-set-section h3{font-size:15px;margin:0 0 9px;color:#dae4ed}.skill-set-section h3 span{color:var(--muted);font-size:12px;font-weight:400;margin-left:6px}.equipped-section h3{color:#a8e8ce}
+.skill-set-card.skill-equipped{border:1px solid #55a78b;border-left:4px solid #80d5b6;background:linear-gradient(135deg,#204038,#1b2b3e)}
+.skill-membership{padding:5px 8px;border-radius:5px;font-size:11px;font-weight:750;align-self:flex-start}.equipped-label{background:#205745;color:#c5ffde}.unequipped-label{background:#27374a;color:#bcccdc}.fixed-label{background:#35405b;color:#c7d4ef}
+@media(max-width:760px){.loadout-slots{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:440px){.loadout-slots{grid-template-columns:repeat(2,minmax(0,1fr))}.skill-loadout-summary{padding:9px}}
+
+/* v4.4: distinct job resource meters and anti-heal forecasts */
+.resource-meter.heat .resource-pips .filled{background:#ef8b51;border-color:#ffa66f;box-shadow:0 0 7px #ef823b66}
+.resource-meter.aim .resource-pips .filled{background:#8ed8a5;border-color:#b0f4be;box-shadow:0 0 7px #84dca066}
+.resource-meter.crystal .resource-pips .filled{background:#88cffa;border-color:#c4ebff;box-shadow:0 0 7px #83cfff66}
+.heal-forecast{margin-top:6px;border-top:1px solid #64768e;padding-top:6px;color:#c9e2fa;font-size:12px;line-height:1.5}

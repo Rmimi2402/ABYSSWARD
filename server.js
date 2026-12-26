@@ -2,7 +2,7 @@
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const G=require('./engine'),{CLASSES,DIFFICULTY}=require('./public/rules');
 const rooms=new Map();
-const files={'/':['index.html','text/html; charset=utf-8'],'/style.css':['style.css','text/css; charset=utf-8'],'/expansion.js':['expansion.js','application/javascript; charset=utf-8'],'/rebalance.js':['rebalance.js','application/javascript; charset=utf-8'],'/v4.js':['v4.js','application/javascript; charset=utf-8'],'/v41.js':['v41.js','application/javascript; charset=utf-8'],'/v42.js':['v42.js','application/javascript; charset=utf-8'],'/rules.js':['rules.js','application/javascript; charset=utf-8'],'/client.js':['client.js','application/javascript; charset=utf-8']};
+const files={'/':['index.html','text/html; charset=utf-8'],'/style.css':['style.css','text/css; charset=utf-8'],'/expansion.js':['expansion.js','application/javascript; charset=utf-8'],'/rebalance.js':['rebalance.js','application/javascript; charset=utf-8'],'/v4.js':['v4.js','application/javascript; charset=utf-8'],'/v41.js':['v41.js','application/javascript; charset=utf-8'],'/v42.js':['v42.js','application/javascript; charset=utf-8'],'/v43.js':['v43.js','application/javascript; charset=utf-8'],'/v44.js':['v44.js','application/javascript; charset=utf-8'],'/v45.js':['v45.js','application/javascript; charset=utf-8'],'/rules.js':['rules.js','application/javascript; charset=utf-8'],'/client.js':['client.js','application/javascript; charset=utf-8']};
 const server=http.createServer(async(req,res)=>{
  const url=new URL(req.url,'http://localhost');
  function send(status,data){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));}
@@ -37,17 +37,18 @@ const server=http.createServer(async(req,res)=>{
    case 'ready':
     if(r.phase!=='lobby')throw Error('既に開始しています');p.ready=!p.ready;break;
    case 'start':
-    if(p.id!==r.host)throw Error('ホストのみ開始できます');G.start(r,{difficulty:b.difficulty,mode:b.mode,seconds:b.seconds,prepSeconds:b.prepSeconds});break;
+    if(p.id!==r.host)throw Error('ホストのみ開始できます');G.start(r,{difficulty:b.difficulty,mode:b.mode,seconds:b.seconds,prepSeconds:b.prepSeconds,stepSeconds:b.stepSeconds});break;
    case 'plan':G.planning(r,p,b.seq,b.plan);break;
    case 'lock':G.lock(r,p,b.seq,b.value!==false);break;
    case 'choose':G.choose(r,p,b.seq,b.choice);break;
-   case 'equip':case 'unequip':case 'salvage':case 'talent':case 'refundTalent':case 'resetTalents':case 'loadout':case 'train':case 'untrain':case 'refineItem':G.buildAction(r,p,b.seq,b);break;
+   case 'exchange':case 'equip':case 'unequip':case 'salvage':case 'talent':case 'refundTalent':case 'resetTalents':case 'loadout':case 'train':case 'untrain':case 'refineItem':G.buildAction(r,p,b.seq,b);break;
    case 'chat':{
     const message=typeof b.message==='string'?b.message.trim().slice(0,160):'';
     if(!message)throw Error('メッセージを入力してください');
     if(Date.now()-(p.lastChat||0)<500)throw Error('少し待ってから送信してください');
     p.lastChat=Date.now();r.chat.push({id:crypto.randomUUID(),name:p.name,message,time:Date.now()});r.chat=r.chat.slice(-60);break;
    }
+   case 'disband':G.voteDisband(r,p,b.runId,b.vote);break;
    case 'rematch':
     if(p.id!==r.host)throw Error('ホストのみ再挑戦できます');G.rematch(r);break;
    case 'leave':

@@ -3,9 +3,18 @@ const R=require('./public/rules');
 const SCALE_KEYS=new Set(['atk','hp','armor','shield','afterHeal','turnHeal','lifesteal','lowAtk','highCost','startShield']);
 const FIXED_KEYS=new Set(['break','energy','startEnergy','startCharge','lifesteal','turnHeal','afterHeal','shards','bleedGuard','paidRefund']);
 const add=(out,stats,mult=1)=>{for(const [k,v] of Object.entries(stats||{}))out[k]=(out[k]||0)+v*mult;return out;};
+// All positive attributes can grow via refinement; rare discrete bonuses use slower milestones.
+// Generation scaling is intentionally unchanged; these rules apply only to refinement.
+const MILESTONE_3=new Set(['break','paidRefund','startCharge','lifesteal','turnHeal','afterHeal','shards']);
+const MILESTONE_2=new Set(['energy','startEnergy','crit','directResist','pierce','bleedGuard']);
 function effective(item){
- const result={...item.stats};
- for(const [k,v] of Object.entries(item.stats))if(SCALE_KEYS.has(k)&&!FIXED_KEYS.has(k))result[k]=v+(item.refine||0)*Math.max(1,Math.ceil(v*.11));
+ const result={...item.stats},rank=item.refine||0;
+ for(const [k,v] of Object.entries(item.stats)){
+  if(v<=0)continue;
+  if(MILESTONE_3.has(k))result[k]=v+Math.floor(rank/3);
+  else if(MILESTONE_2.has(k))result[k]=v+Math.floor(rank/2)*Math.max(1,Math.floor(v*.10));
+  else result[k]=v+rank*Math.max(1,Math.ceil(v*.11));
+ }
  return result;
 }
 function equipped(p){return Object.values(p.equipment||{}).filter(Boolean).map(id=>p.inventory.find(x=>x.id===id)).filter(Boolean);}
@@ -32,8 +41,9 @@ function generate(r,rng,{min=0,boost=0,slot=null}={}){
   const affix=available.splice(Math.floor(rng(r)*available.length),1)[0];affixes.push(affix.name);
   for(const [k,v]of Object.entries(affix.stats))out[k]=(out[k]||0)+scale(k,v);
  }
- return {id:'g'+(++r.gearSeq),template:t.id,slot:t.slot,tier,rarity:rank,stats:out,affixes,refine:0};
+ return {id:'g'+(++r.gearSeq),template:t.id,slot:t.slot,tier,rarity:rank,stats:out,affixes,refine:0,refinePaid:0};
 }
 function slotsFor(item){return item.slot==='accessory'?['accessory1','accessory2']:[item.slot];}
-function value(item){return 1+item.rarity+Math.floor(item.tier/4)+(item.refine||0);}
-module.exports={effective,equipped,stats,stat,itemName,statText,generate,slotsFor,value};
+function value(item){return 1+item.rarity+Math.floor(item.tier/4);}
+function salvageOre(item){return 1+(item.refinePaid||0);}
+module.exports={effective,equipped,stats,stat,itemName,statText,generate,slotsFor,value,salvageOre};

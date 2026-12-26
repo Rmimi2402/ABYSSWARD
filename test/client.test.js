@@ -6,11 +6,12 @@ class El {
  get innerHTML(){return this.html||'';}
  append(x){this.children.push(x);}
  querySelectorAll(){return [];}
+ showModal(){this.open=true;} close(){this.open=false;}
 }
 function client(){
  const els={},document={getElementById:id=>els[id]??=new El(),createElement:tag=>new El(tag)},ctx=vm.createContext({document,setInterval(){},setTimeout(){},console,sessionStorage:{getItem(){return null;},setItem(){},removeItem(){}}});
  const run=code=>vm.runInContext(code,ctx);
- for(const f of ['expansion.js','rebalance.js','v4.js','v41.js','v42.js','rules.js','client.js'])run(fs.readFileSync(path.join(__dirname,'../public',f),'utf8'));
+ for(const f of ['expansion.js','rebalance.js','v4.js','v41.js','v42.js','v43.js','v44.js','v45.js','rules.js','client.js'])run(fs.readFileSync(path.join(__dirname,'../public',f),'utf8'));
  return {els,run,load:s=>run('state=JSON.parse('+JSON.stringify(JSON.stringify(s))+');render();')};
 }
 const all=e=>[e,...e.children.flatMap(all)];
@@ -62,4 +63,69 @@ test('v4.2 random-target skills show forecast and do not require choosing a targ
  assert.ok(!all(c.els.stage).some(e=>e.className.startsWith('target-btn')));assert.equal(c.run('draft.target'),null);
  assert.ok(all(c.els.stage).some(e=>e.innerHTML.includes('対象指定不要')&&e.innerHTML.includes('最初の1ヒット')));
  const share=all(c.els.stage).find(e=>e.textContent==='予定を共有');assert.ok(share&&!share.disabled);
+});
+test('v4.3 preparation exchange, merchant slot display, disband confirmation and standalone chat',()=>{
+ const r=G.room('123456',G.player('A','monk'),false),b=G.player('B','warden');b.ready=true;r.players.push(b);G.start(r,{seed:42});
+ const a=r.players[0];a.shards=20;const c=client();c.load(G.view(r,a));
+ c.run("buildTab='supply';renderBuild();");assert.ok(all(c.els['build-content']).some(e=>e.textContent==='残響片 5 → 鍛晶 4'&&!e.disabled));
+ assert.equal(c.els['disband-open'].hidden,false);c.els['disband-open'].onclick();assert.match(c.els['disband-content'].innerHTML,/過半数/);
+ assert.ok(all(c.els['disband-content']).some(e=>e.textContent==='途中解散に賛成する'));
+ c.els['chat-toggle'].onclick();assert.equal(c.els['chat-panel'].hidden,false);c.els['chat-close'].onclick();assert.equal(c.els['chat-panel'].hidden,true);
+ r.chat.push({id:'test-chat',name:'B',message:'こんにちは'});c.load(G.view(r,a));assert.match(c.els['chat-toggle'].textContent,/1件/);
+ G.enter(r,{id:'shop',kind:'merchant',name:'闇商人'});c.load(G.view(r,a));assert.ok(all(c.els.stage).some(e=>e.innerHTML.includes('slot-badge')&&e.innerHTML.includes('T1')));
+ G.enter(r,{id:'f',kind:'battle',name:'戦闘',types:['brute','seer']});c.load(G.view(r,a));assert.match(c.els.stage.innerHTML,/order-roll/);assert.match(c.els.stage.innerHTML,/order-position/);
+});
+
+test('v4.3.2 skill slots highlight five equipped skills, empty slots, filters and fixed skills',()=>{
+ const R=require('../public/rules'),r=G.room('123456',G.player('A','monk'),false),b=G.player('B','warden');b.ready=true;r.players.push(b);G.start(r,{seed:42});
+ const a=r.players[0],choices=R.learnableFor(a);G.acquireSkill(r,a,choices[0]);G.acquireSkill(r,a,choices[1]);assert.equal(a.loadout.length,5);
+ const c=client();c.load(G.view(r,a));c.els['build-dialog'].open=true;c.run("buildTab='skills';renderBuild();");
+ const contents=()=>all(c.els['build-content']);
+ let summary=contents().find(e=>e.className==='skill-loadout-summary');
+ assert.match(summary.innerHTML,/5 \/ 5 装着中/);for(const k of a.loadout)assert.ok(summary.innerHTML.includes(R.SKILLS[k].name));
+ assert.equal(contents().filter(e=>e.className.includes('skill-equipped')).length,5);
+ assert.ok(contents().some(e=>e.className.includes('skill-unequipped')&&e.innerHTML.includes('未装着')));
+ assert.ok(contents().some(e=>e.className.includes('skill-fixed')&&e.innerHTML.includes('固定枠')));
+ contents().find(e=>e.textContent==='未装着 1').onclick();assert.equal(contents().filter(e=>e.className.includes('skill-equipped')).length,0);assert.ok(contents().some(e=>e.className.includes('skill-unequipped')));
+ G.buildAction(r,a,r.seq,{action:'loadout',key:a.loadout[0]});c.load(G.view(r,a));summary=contents().find(e=>e.className==='skill-loadout-summary');assert.match(summary.innerHTML,/4 \/ 5 装着中/);assert.match(summary.innerHTML,/空き枠/);
+ contents().find(e=>e.textContent==='装着中 4').onclick();assert.equal(contents().filter(e=>e.className.includes('skill-equipped')).length,4);assert.ok(contents().filter(e=>e.className.includes('skill-equipped')).every(e=>e.innerHTML.includes('装着中 · スキル枠')));
+ G.enter(r,{id:'brute',kind:'battle',name:'戦闘',types:['brute']});c.load(G.view(r,a));assert.ok(contents().filter(e=>e.textContent==='スキル枠から外す').every(e=>e.disabled));assert.ok(all(c.els.stage).some(e=>e.innerHTML.includes('強力な単体攻撃')));
+});
+
+test('v4.3.3 raw and effective break bonus and boss heal forecast details render',()=>{
+ const r=G.room('123456',G.player('A','monk'),false),b=G.player('B','warden');b.ready=true;r.players.push(b);G.start(r,{seed:42});const a=r.players[0];
+ const c=client();c.load(G.view(r,a));c.run("buildTab='stats';renderBuild();");
+ assert.ok(all(c.els['build-content']).some(e=>e.innerHTML.includes('崩し補正（合計・軽減前）')&&e.innerHTML.includes('実効崩し補正')));
+ r.floor=24;r.act=6;G.enter(r,{id:'boss',kind:'boss',name:'ボス',types:['devourer']});r.turn=2;r.enemies[0].hp=Math.floor(r.enemies[0].maxHp*.7);G.assignIntents(r);c.load(G.view(r,a));
+ assert.ok(all(c.els.stage).some(e=>e.innerHTML.includes('最大HP5%')&&e.innerHTML.includes('敵全体のHP回復')));
+});
+
+test('v4.3.4 monk role, armor damage bonus and shoulder protection are visible in skill and party displays',()=>{
+ const r=G.room('123456',G.player('A','monk'),false),b=G.player('B','warden');b.ready=true;r.players.push(b);const a=r.players[0],c=client();
+ c.load(G.view(r,a));assert.ok(all(c.els.stage).some(e=>e.innerHTML.includes('攻撃型タンク / 崩し')));
+ G.start(r,{seed:42});c.load(G.view(r,a));c.run("buildTab='skills';renderBuild();");
+ assert.ok(all(c.els['build-content']).some(e=>e.innerHTML.includes('鉄掌打')&&e.innerHTML.includes('防御力由来の基礎威力')));
+ assert.ok(all(c.els['build-content']).some(e=>e.innerHTML.includes('不動の呼吸')&&e.innerHTML.includes('35%肩代わり')));
+ G.enter(r,{id:'test',kind:'battle',name:'戦闘',types:['brute']});r.liveResolution=true;a.energy=100;G.planning(r,a,r.seq,{skill:'breath'});G.resolve(r);G.resolve(r);c.load(G.view(r,a));assert.match(c.els.party.innerHTML,/肩代わり 35/);
+});
+test('v4.4 lobby, focus requirement, fixed-target volley forecast and heal-cut intent render',()=>{
+ const r=G.room('123456',G.player('A','volleyer'),false),b=G.player('B','hexplague');b.ready=true;r.players.push(b);
+ const c=client(),a=r.players[0];c.load(G.view(r,a));
+ for(const name of ['災焔の爆術師','裂光の連弩士','晶環の結界師','蝕命の呪詛師'])assert.ok(all(c.els.stage).some(e=>e.innerHTML.includes(name)),name);
+ G.start(r,{seed:42});G.enter(r,{id:'f',kind:'battle',name:'試験戦',types:['brute','seer']});a.energy=a.maxEnergy;c.load(G.view(r,a));
+ const focus=all(c.els.stage).find(e=>e.className.startsWith('skill')&&e.innerHTML.includes('収束光弩'));
+ assert.ok(focus&&focus.disabled);assert.match(focus.innerHTML,/焦点 2/);
+ const rapid=all(c.els.stage).find(e=>e.className.startsWith('skill')&&e.innerHTML.includes('裂光三連'));assert.ok(rapid&&!rapid.disabled);rapid.onclick();
+ assert.ok(all(c.els.stage).some(e=>(e.innerHTML+e.textContent).includes('指定敵への全連射')));
+ r.floor=24;G.enter(r,{id:'boss',kind:'boss',name:'試験',types:['devourer']});const e=r.enemies[0];e.hp=Math.floor(e.maxHp*.7);r.turn=2;G.assignIntents(r);G.applyStatus(r,e,'healblock',3,3,b.id);
+ c.load(G.view(r,a));assert.ok(Object.values(c.els).flatMap(all).some(e=>e.innerHTML.includes('阻害後上限')&&e.innerHTML.includes('-30%')));
+});
+test('v4.5 enemy tier, buff value, multi-hit and event resource gates are visible',()=>{
+ const r=G.room('123456',G.player('A','binder'),false),a=r.players[0],b=G.player('B','warden');b.ready=true;r.players.push(b);
+ G.start(r,{seed:42});r.floor=36;r.act=9;G.enter(r,{id:'boss',kind:'boss',name:'晶骸龍',types:['crystalwyrm']});const e=r.enemies[0],c=client();
+ r.turn=2;G.assignIntents(r);c.load(G.view(r,a));const html=()=>Object.values(c.els).flatMap(all).map(e=>e.innerHTML+' '+e.textContent).join(' ');
+ assert.match(html(),/敵効果基準.*Tier VII/);assert.match(html(),/堅護 VII/);assert.match(html(),/直接被ダメ -28%/);
+ r.turn=1;G.assignIntents(r);c.load(G.view(r,a));assert.match(html(),/3連撃・各/);
+ G.enter(r,{id:'forge-event',kind:'event',event:'silver_forge',name:'銀火の職人'});a.insight=1;a.ore=1;c.load(G.view(r,a));assert.match(html(),/技晶 4/);assert.match(html(),/鍛晶 4/);
+ const cards=all(c.els.stage).filter(e=>e.innerHTML.includes('技晶を溶かす'));assert.ok(cards.some(card=>all(card).some(el=>el.textContent==='選ぶ'&&el.disabled)));
 });

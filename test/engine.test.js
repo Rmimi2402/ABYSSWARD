@@ -5,7 +5,7 @@ function fight(r,kind='battle',type='brute',floor=1){r.floor=floor;r.act=Math.ce
 function order(r,units){r.initiative=units.map(u=>({id:u.id,name:u.name,enemy:!!u.type,min:1,max:100,roll:50}));}
 function quiet(e){e.hp=e.maxHp=10000;e.maxPoise=1000;e.intent={kind:'barrier',label:'wait',targets:[],shield:0,damage:0};}
 function plan(r,p,k,target=null){if(!p.loadout.includes(k))p.loadout=[k,'strike'];p.energy=p.maxEnergy;G.planning(r,p,r.seq,{skill:k,target});}
-test('content and role ownership',()=>{assert.equal(Object.keys(R.SKILLS).length,218);assert.equal(Object.keys(R.GEAR).length,120);assert.equal(R.LEARNABLE.length,132);assert.equal(Object.keys(R.CLASSES).length,16);assert.equal(Object.keys(R.RELICS).length,72);assert.equal(Object.keys(R.TALENTS).length,7);assert.equal(Object.keys(R.EVENTS).length,32);for(const id of Object.keys(R.CLASSES))assert.ok(R.learnableFor({classId:id}).length>=7);});
+test('content and role ownership',()=>{assert.equal(Object.keys(R.SKILLS).length,270);assert.equal(Object.keys(R.GEAR).length,120);assert.equal(R.LEARNABLE.length,164);assert.equal(Object.keys(R.CLASSES).length,20);assert.equal(Object.keys(R.RELICS).length,72);assert.equal(Object.keys(R.TALENTS).length,7);assert.equal(Object.keys(R.EVENTS).length,56);for(const id of Object.keys(R.CLASSES))assert.ok(R.learnableFor({classId:id}).length>=7);});
 test('lobby readiness, preparation deadline, 36 floors and route tie',()=>{const r=G.room('x',G.player('a'));assert.throws(()=>G.start(r));const b=G.player('b','warden');r.players.push(b);assert.throws(()=>G.start(r));b.ready=true;G.start(r,{seed:42,seconds:900,prepSeconds:1200});assert.equal(r.phase,'prepare');assert.equal(r.seconds,600);assert.equal(r.prepSeconds,900);assert.equal(r.map.length,36);assert.equal(new Set(r.map.filter(n=>n.floor%4===0).map(n=>n.nodes[0].types[0])).size,9);let seq=r.seq;G.choose(r,r.players[0],seq,'ready');G.choose(r,r.players[0],seq,'unready');assert.ok(!r.choices[r.players[0].id]);G.choose(r,r.players[0],seq,'ready');G.choose(r,b,seq,'ready');assert.equal(r.phase,'route');const [first,second]=r.map[0].nodes;seq=r.seq;G.choose(r,r.players[0],seq,second.id);G.choose(r,b,seq,first.id);assert.equal(r.node.id,first.id);assert.throws(()=>G.choose(r,b,seq,first.id));});
 test('fixed common and ultimate slots, class-only equipment, paid rank refund and preview',()=>{const r=setup(['warden','duelist']),[a,b]=r.players;assert.equal(a.loadout.length,4);assert.throws(()=>G.buildAction(r,a,r.seq,{action:'loadout',key:'revive'}));assert.equal(G.acquireSkill(r,a,'v3_duelist_0'),false);assert.equal(G.acquireSkill(r,a,'v3_warden_0'),true);assert.equal(a.loadout.length,5);assert.throws(()=>G.buildAction(r,a,r.seq,{action:'loadout',key:'guard'}));assert.throws(()=>G.buildAction(r,a,r.seq,{action:'loadout',key:R.CLASSES.warden.ultimate}));G.grantXp(r,a,500);assert.ok(G.skillList(a).includes(R.CLASSES.warden.ultimate));assert.ok(R.COMMON.every(k=>G.skillList(a).includes(k)));G.buildAction(r,a,r.seq,{action:'loadout',key:'mend'});assert.ok(!G.skillList(a).includes('mend'));G.buildAction(r,a,r.seq,{action:'loadout',key:'mend'});a.insight=1000;const before=G.previews(a,r,'mend')[0].text;const n=a.insight;G.buildAction(r,a,r.seq,{action:'train',key:'mend'});assert.equal(n-a.insight,R.trainCost(1));assert.notEqual(G.previews(a,r,'mend')[0].text,before);assert.match(G.previews(a,r,'mend')[0].text,/\(\+\d+\)/);G.trainSkill(r,a,'mend');G.buildAction(r,a,r.seq,{action:'untrain',key:'mend'});assert.equal(a.insight,n-R.trainCost(1));G.buildAction(r,a,r.seq,{action:'untrain',key:'mend'});assert.equal(a.insight,n);assert.equal(a.skillRanks.mend,1);assert.ok(R.trainCost(10)>R.trainCost(1));assert.equal(R.SKILL_RANK_MAX,15);});
 test('talent reset returns exact points and speed stats, gear private and equip validates slot',()=>{const r=setup(['monk','alchemist']),[a,b]=r.players;G.grantXp(r,a,1000);const total=a.talentPoints,base=G.view(r,a).players[0].fullStats.speedMin;G.buildAction(r,a,r.seq,{action:'talent',key:'agility'});assert.equal(G.view(r,a).players[0].fullStats.speedMin,base+1);G.buildAction(r,a,r.seq,{action:'refundTalent',key:'agility'});assert.equal(a.talentPoints,total);G.buildAction(r,a,r.seq,{action:'talent',key:'might'});G.buildAction(r,a,r.seq,{action:'resetTalents'});assert.equal(a.talentPoints,total);assert.deepEqual(a.talents,{});const i=P.generate(r,G.rng,{slot:'weapon'});G.dropGear(r,a,i);assert.equal(a.equipment.weapon,i.id);assert.throws(()=>G.buildAction(r,b,r.seq,{action:'equip',itemId:i.id,slot:'weapon'}));const v=G.view(r,a);assert.equal(v.players[0].inventory.length,1);assert.equal(v.players[1].inventory,undefined);assert.ok(v.players.every(p=>!('token'in p)));});
@@ -18,7 +18,7 @@ test('healer immediate and persistent effects, tiered DOT and cleansing; nonheal
 test('late bosses HP and poise grow, affix detail tier visible',()=>{const a=fight(setup(),'boss','gate',4),b=fight(setup(),'boss','finale',36);assert.ok(b.enemies[0].maxHp>a.enemies[0].maxHp*4);assert.ok(b.enemies[0].maxPoise>a.enemies[0].maxPoise);const e=b.enemies[0];e.affix='frenzy';e.affixTier=5;assert.match(G.view(b,b.players[0]).enemies[0].affixDescription,/40%/);});
 test('reward count and rarity are probabilistic; skills owner-only and gear count variable',()=>{const counts=new Set(),sizes=new Set();let rare=0,relics=0;for(let seed=1;seed<=100;seed++){const r=fight(setup(['monk','warden'],'story',seed)),[a,b]=r.players,e=r.enemies[0];r.enemies=[e];e.hp=1;order(r,[a,b,e]);plan(r,a,'strike',e.id);G.resolve(r);assert.equal(r.phase,'reward');for(const p of r.players){const opts=G.options(r,p);const rs=opts.filter(x=>R.RELICS[x.id]);counts.add(rs.length);sizes.add(opts.length);rare+=rs.filter(x=>x.rarity!=='common').length;relics+=rs.length;for(const x of opts.filter(o=>o.id.startsWith('learn:')))assert.equal(R.SKILLS[x.id.slice(6)].owner,p.classId);}}assert.ok(counts.has(0)&&counts.size>=3);assert.ok(sizes.size>=3);assert.ok(rare/relics<.30);});
 test('merchant purchases multiple items, duplicate rejection, prepare phase and endless return',()=>{const r=setup(['oracle','chrono'],'endless'),[a,b]=r.players;a.shards=100;G.enter(r,{id:'shop',kind:'merchant',name:'merchant'});const [x,y]=G.options(r,a).filter(o=>o.id.startsWith('buy:')),seq=r.seq;G.choose(r,a,seq,x.id);G.choose(r,a,seq,y.id);assert.equal(a.inventory.length,2);assert.throws(()=>G.choose(r,a,seq,x.id));G.choose(r,a,seq,'skip');G.choose(r,b,seq,'skip');assert.equal(r.phase,'prepare');for(let f=r.floor;f<=48;f++){r.floor=f;G.advance(r);if(f%4===0){assert.equal(r.phase,'checkpoint');const c=f===48?'retreat':'continue';const seq=r.seq;r.players.forEach(p=>G.choose(r,p,seq,c));}}assert.equal(r.result.cleared,48);assert.equal(r.result.win,true);assert.ok(r.map.length<30);});
-test('all 218 skills execute safely from valid loadouts; every effect preview is finite',()=>{for(const [k,sk] of Object.entries(R.SKILLS)){const owner=sk.owner||Object.keys(R.CLASSES).find(id=>[...R.CLASSES[id].skills,R.CLASSES[id].ultimate].includes(k))||'warden';const r=setup([owner,'monk','warden']),[a,b,c]=r.players;G.grantXp(r,a,2000);if(sk.learnable)assert.equal(G.acquireSkill(r,a,k),true);fight(r);const e=r.enemies[0];quiet(e);b.hp=30;a.charge=10;a.energy=a.maxEnergy;a.ammo=4;a.echo=3;a.loadout=[k];if(sk.target==='down')c.hp=0;const target=sk.target==='enemy'?e.id:sk.target==='ally'?b.id:sk.target==='down'?c.id:null;order(r,[a,b,c,e]);G.planning(r,a,r.seq,{skill:k,target});const preview=G.previews(a,r,k);assert.ok(preview.length>0&&!JSON.stringify(preview).includes('NaN'),k);G.resolve(r);assert.ok(r.players.every(p=>Number.isFinite(p.hp)&&Number.isFinite(p.energy)),k);assert.ok(r.battleLog.some(l=>l.text.includes(sk.name)),k);}});
+test('all 270 skills execute safely from valid loadouts; every effect preview is finite',()=>{for(const [k,sk] of Object.entries(R.SKILLS)){const owner=sk.owner||Object.keys(R.CLASSES).find(id=>[...R.CLASSES[id].skills,R.CLASSES[id].ultimate].includes(k))||'warden';const r=setup([owner,'monk','warden']),[a,b,c]=r.players;G.grantXp(r,a,2000);if(sk.learnable)assert.equal(G.acquireSkill(r,a,k),true);fight(r);const e=r.enemies[0];quiet(e);b.hp=30;a.charge=10;a.energy=a.maxEnergy;a.ammo=4;a.echo=3;if(R.CLASSES[a.classId].resource)a[R.CLASSES[a.classId].resource.key]=R.CLASSES[a.classId].resource.max;a.loadout=[k];if(sk.target==='down')c.hp=0;const target=sk.target==='enemy'?e.id:sk.target==='ally'?b.id:sk.target==='down'?c.id:null;order(r,[a,b,c,e]);G.planning(r,a,r.seq,{skill:k,target});const preview=G.previews(a,r,k);assert.ok(preview.length>0&&!JSON.stringify(preview).includes('NaN'),k);G.resolve(r);assert.ok(r.players.every(p=>Number.isFinite(p.hp)&&Number.isFinite(p.energy)),k);assert.ok(r.battleLog.some(l=>l.text.includes(sk.name)),k);}});
 test('battle and exploration logs separated; rematch retains identity',()=>{const r=fight(setup(['sentinel','warden'])),[a,b]=r.players,e=r.enemies[0];quiet(e);order(r,[a,b,e]);plan(r,a,'strike',e.id);G.resolve(r);assert.ok(r.battleLog.some(x=>x.kind==='attack'));assert.ok(r.log.every(x=>x.channel==='explore'));assert.ok(r.battleLog.every(x=>x.channel==='battle'));G.finish(r,false,'test');const id=a.id,token=a.token;G.rematch(r);assert.equal(r.phase,'lobby');assert.equal(r.players[0].id,id);assert.equal(r.players[0].token,token);assert.equal(r.players[0].inventory.length,0);});
 
 test('E carry, level-scaled focus shield ignoring shield bonuses, specific gear refinement outside forge',()=>{const r=setup(['monk','warden']),[a,b]=r.players;a.energy=92;const gear=P.generate(r,G.rng,{slot:'armor'});G.dropGear(r,a,gear);a.ore=15;const shards=a.shards;G.buildAction(r,a,r.seq,{action:'refineItem',itemId:gear.id});assert.equal(gear.refine,1);assert.equal(a.ore,12);assert.equal(a.shards,shards);G.grantXp(r,a,4000);a.talents.devotion=12;fight(r);assert.ok(a.energy>=92);const preview=G.previews(a,r,'focus').find(o=>o.type==='shield');assert.equal(preview.metrics.shield,5+Math.min(14,Math.floor((a.level-1)/4))+Math.min(6,Math.floor(G.view(r,a).players[0].fullStats.defense/6)));a.energy=80;G.enter(r,{id:'second',kind:'battle',name:'test',types:['brute']});assert.ok(a.energy>=80);});
@@ -37,7 +37,7 @@ test('new tank redirects one target and gains and spends echo',()=>{
 });
 test('new support only buffs allies and consumes score on paid skill',()=>{
  const r=fight(setup(['scoreweaver','duelist'])),[a,b]=r.players,e=r.enemies[0];r.enemies=[e];quiet(e);e.shield=0;order(r,[a,b,e]);a.energy=a.maxEnergy;assert.throws(()=>G.planning(r,a,r.seq,{skill:'sw_motif',target:a.id}),/自分/);
- const k='flurry',cost=R.SKILLS[k].cost;plan(r,a,'sw_motif',b.id);plan(r,b,k,e.id);b.energy=60;b.charge=0;G.resolve(r);assert.equal(b.charge,2);assert.equal(b.energy,Math.min(b.maxEnergy,60-cost+12+11));assert.ok(!b.effects.score);assert.ok(r.battleLog.some(l=>l.text.includes('共鳴譜発動')));
+ const k='flurry',cost=R.SKILLS[k].cost;plan(r,a,'sw_motif',b.id);plan(r,b,k,e.id);b.energy=60;b.charge=0;G.resolve(r);assert.equal(b.charge,2);assert.equal(b.energy,Math.min(b.maxEnergy,60-cost+R.SKILLS.sw_motif.effects.find(o=>o.type==='score').value+11));assert.ok(!b.effects.score);assert.ok(r.battleLog.some(l=>l.text.includes('共鳴譜発動')));
 });
 test('gunner ammo validation, shield penetration and reload',()=>{
  const r=fight(setup(['gunner','warden'])),[a,b]=r.players,e=r.enemies[0];r.enemies=[e];quiet(e);e.shield=1000;order(r,[a,b,e]);assert.equal(a.ammo,2);
@@ -67,9 +67,9 @@ const hitLines=lines=>lines.filter(l=>l.kind==='attack'&&l.text.includes(' ダ�
 test('focus scales from level and actual defense, ignores shield bonuses, capped at 25 and applied exactly',()=>{
  const r=setup(['monk','warden']),a=r.players[0],b=r.players[1];
  const value=()=>G.previews(a,r,'focus').find(o=>o.type==='shield').metrics.shield;
- assert.equal(value(),5);a.level=21;G.recompute(a);assert.equal(value(),10);
+ assert.equal(value(),6);a.level=21;G.recompute(a);assert.equal(value(),11);
  a.inventory.push({id:'focusarmor',template:'v41a1',slot:'armor',stats:{armor:18,shield:999},refine:0,rarity:0,tier:1,affixes:[]});a.equipment.armor='focusarmor';
- assert.equal(value(),13);a.relics.push('brace');a.talents.devotion=12;assert.equal(value(),13);
+ assert.equal(value(),14);a.relics.push('brace');a.talents.devotion=12;assert.equal(value(),14);
  a.level=80;a.inventory[0].stats.armor=200;G.recompute(a);assert.equal(value(),25);assert.equal(G.view(r,a).players[0].fullStats.focusShield,25);
  fight(r);const e=r.enemies[0];quiet(e);r.enemies=[e];order(r,[a,b,e]);r.liveResolution=true;plan(r,a,'focus');a.energy=30;a.shield=0;a.barriers=[];const lines=firstAction(r);
  assert.equal(a.shield,25);assert.equal(a.energy,48);assert.ok(lines.some(l=>l.text.includes('即時盾 +25')));
@@ -106,4 +106,281 @@ test('multiple random hits can distribute or repeat and apply breaking only once
 test('new random skill ownership and ranking remain distinct from fixed basic slots',()=>{
  const r=setup(['ranger','warden']),[a,b]=r.players;assert.ok(!R.knownSkills(a).includes('v42_ranger_barrage'));assert.equal(G.acquireSkill(r,b,'v42_ranger_barrage'),false);assert.ok(G.acquireSkill(r,a,'v42_ranger_barrage'));assert.ok(G.skillList(a).includes('v42_ranger_barrage'));
  const base=G.previews(a,r,'v42_ranger_barrage')[0].metrics.damage;a.insight=1000;for(let i=0;i<5;i++)G.trainSkill(r,a,'v42_ranger_barrage');const boosted=G.previews(a,r,'v42_ranger_barrage')[0];assert.ok(boosted.metrics.damage>base);assert.match(boosted.text,/\(\+\d+\)/);
+});
+
+test('rank costs, damage and E growth, specialized break growth and unchanged Tier cadence',()=>{
+ const r=setup(['monk','duelist','warden']),[a,b,c]=r.players;G.acquireSkill(r,a,'v4_monk_0');
+ const value=(p,k,type,metric)=>G.previews(p,r,k).find(o=>o.type===type).metrics[metric];
+ assert.equal(R.trainCost(1),5);assert.equal(R.trainCost(14),42);
+ const base=value(b,'flurry','hit','damage');b.skillRanks.flurry=15;assert.ok(value(b,'flurry','hit','damage')>=Math.floor(base*1.42+28)-1);
+ assert.equal(value(a,'v4_monk_0','energy','energy'),31);assert.equal(value(a,'v4_monk_0','shield','shield'),9);a.skillRanks.v4_monk_0=2;
+ assert.equal(value(a,'v4_monk_0','energy','energy'),32);assert.equal(value(a,'v4_monk_0','shield','shield'),10);a.skillRanks.v4_monk_0=15;assert.equal(value(a,'v4_monk_0','energy','energy'),45);
+ const br=value(a,'iron_palm','hit','break');a.skillRanks.iron_palm=3;assert.equal(value(a,'iron_palm','hit','break'),br+1);a.skillRanks.iron_palm=15;assert.equal(value(a,'iron_palm','hit','break'),br+7);
+ assert.equal(value(c,'judgment','vulnerable','tier'),1);c.skillRanks.judgment=3;assert.equal(value(c,'judgment','vulnerable','tier'),1);c.skillRanks.judgment=4;assert.equal(value(c,'judgment','vulnerable','tier'),2);
+});
+test('gear refinement raises all stat categories and refunds exactly paid ore, never free rank value',()=>{
+ const r=setup(['monk','warden']),a=r.players[0];const item={id:'growth-test',slot:'weapon',template:'v41w1',rarity:0,tier:1,stats:{atk:8,break:1,heal:10,crit:3,energy:5,hot:8,speedMin:4,pierce:3,paidRefund:1},affixes:[],refine:0,refinePaid:0};
+ G.dropGear(r,a,item);a.ore=100;const orig=P.value(item);for(let i=0;i<3;i++)G.buildAction(r,a,r.seq,{action:'refineItem',itemId:item.id});
+ assert.equal(item.refinePaid,15);assert.equal(a.ore,85);assert.equal(P.effective(item).break,2);for(const k of Object.keys(item.stats))assert.ok(P.effective(item)[k]>item.stats[k],k);
+ assert.equal(G.view(r,a).players[0].fullStats.breakBonus,2);assert.ok(G.view(r,a).players[0].inventory.find(i=>i.id===item.id).nextEffective.heal>P.effective(item).heal);
+ item.refine++; // a free event/refinement rank must not generate a material refund
+ assert.equal(P.value(item),orig);assert.equal(P.salvageOre(item),16);
+ assert.throws(()=>G.buildAction(r,a,r.seq,{action:'salvage',itemId:item.id}));
+ G.buildAction(r,a,r.seq,{action:'unequip',slot:'weapon'});const shards=a.shards;G.buildAction(r,a,r.seq,{action:'salvage',itemId:item.id});assert.equal(a.ore,101);assert.equal(a.shards,shards+orig);
+ assert.throws(()=>G.buildAction(r,a,r.seq,{action:'salvage',itemId:item.id}));
+});
+test('supply exchange has a shared per-player per-floor limit; merchant choice guaranteed before bosses',()=>{
+ const r=setup(['warden','monk']),a=r.players[0],b=r.players[1];assert.ok(r.map.filter(n=>n.floor%4===3).every(n=>n.nodes.some(x=>x.kind==='merchant')));
+ a.shards=30;G.buildAction(r,a,r.seq,{action:'exchange',key:'ore'});G.buildAction(r,a,r.seq,{action:'exchange',key:'insight'});G.buildAction(r,a,r.seq,{action:'exchange',key:'insight'});
+ assert.equal(a.shards,15);assert.equal(a.ore,4);assert.equal(a.insight,8);assert.equal(a.supplyUsed,3);assert.equal(b.supplyUsed,0);
+ assert.throws(()=>G.buildAction(r,a,r.seq,{action:'exchange',key:'ore'}),/上限/);
+ assert.throws(()=>G.buildAction(r,a,r.seq,{action:'exchange',key:'shards'}));
+ r.floor=2;G.buildAction(r,a,r.seq,{action:'exchange',key:'ore'});assert.equal(a.supplyUsed,1);assert.equal(a.ore,8);
+ G.enter(r,{id:'shop',kind:'merchant',name:'商人'});assert.ok(G.options(r,a).filter(o=>o.gear).every(o=>o.description.includes({weapon:'武器',armor:'防具',accessory:'アクセサリー'}[o.gear.slot])));
+});
+test('disband votes are run-scoped, cancellable, strict majority, valid while resolving',()=>{
+ const r=setup(['monk','warden','duelist','ranger']),[a,b,c,d]=r.players,run=r.runId;
+ assert.equal(G.view(r,a).disband.required,3);
+ G.voteDisband(r,a,run,true);G.voteDisband(r,a,run,true);assert.deepEqual(G.view(r,a).disband.votes,[a.id]);G.voteDisband(r,b,run,true);assert.notEqual(r.phase,'result');
+ G.voteDisband(r,a,run,false);assert.deepEqual(G.view(r,a).disband.votes,[b.id]);assert.throws(()=>G.voteDisband(r,c,run+1,true));
+ fight(r);r.liveResolution=true;G.resolve(r);assert.equal(r.phase,'resolving');c.hp=0;G.voteDisband(r,c,run,true);assert.notEqual(r.phase,'result');G.voteDisband(r,d,run,true);
+ assert.equal(r.phase,'result');assert.equal(r.result.abandoned,true);assert.equal(r.result.win,false);assert.equal(r.resolution,null);assert.equal(r.deadline,0);
+ G.rematch(r);r.players.slice(1).forEach(p=>p.ready=true);G.start(r,{seed:42});assert.notEqual(r.runId,run);assert.equal(G.view(r,a).disband.votes.length,0);assert.throws(()=>G.voteDisband(r,a,run,true));
+});
+test('ultimate charge persists across encounters, start bonus respects cap, ultimate consumes gauge once',()=>{
+ const r=setup(['duelist','warden']),a=r.players[0];G.grantXp(r,a,800);a.charge=4;fight(r);assert.equal(a.charge,4);
+ a.charge=5;G.acquire(r,a,'starlight');G.acquire(r,a,'clockwork');G.enter(r,{id:'next',kind:'battle',name:'次戦',types:['brute']});assert.equal(a.charge,6);
+ const e=r.enemies[0];r.enemies=[e];quiet(e);order(r,[a,e,r.players[1]]);r.liveResolution=true;
+ assert.ok(G.previews(a,r,'u_duelist')[0].metrics.damage>G.previews(a,r,'flurry')[0].metrics.damage);
+ a.energy=a.maxEnergy;G.planning(r,a,r.seq,{skill:'u_duelist',target:e.id});firstAction(r);assert.equal(a.charge,0);assert.equal(a.energy,a.maxEnergy-28);
+});
+test('configurable resolution pacing and distinct learned skill niches',()=>{
+ const r=fight(setup(['warden','duelist'])),a=r.players[0];r.stepSeconds=5;r.liveResolution=true;let now=Date.now();G.resolve(r);assert.ok(r.deadline>=now+4900);
+ now=Date.now();G.resolve(r);assert.ok(r.deadline>=now+4900);
+ assert.equal(R.SKILLS.l_mist.priority,1);assert.ok(R.SKILLS.l_mist.effects.some(o=>o.type==='heal'));assert.ok(R.SKILLS.l_mist.effects.some(o=>o.type==='hot'));
+ assert.ok(R.SKILLS.l_focus.effects.find(o=>o.type==='energy').value>R.SKILLS.focus.effects.find(o=>o.type==='energy').value);
+ assert.equal(R.SKILLS.l_reset.effects[0].value,2);assert.ok(R.SKILLS.l_finisher.effects[0].pierce>0);
+});
+
+test('v4.3.1 HoT final amount is 85% of v4.3.0, duration, instant healing and preview match real ticks',()=>{
+ const r=fight(setup(['warden','duelist'])),[a,b]=r.players,e=r.enemies[0];
+ G.grantXp(r,a,600);a.skillRanks.sanctuary=8;a.skillRanks.mend=8;G.acquire(r,a,'medic');
+ function oldValue(k,hot){
+  const base=R.SKILLS[k].effects.find(o=>o.type===(hot?'hot':'heal')).value;
+  return Math.max(1,Math.floor((base+Math.floor((a.skillRanks[k]-1)*1.5))*(1+Math.min(hot?100:125,(P.stats(a)[hot?'hot':'heal']||0)+15)/100)*(1+Math.min(1.30,(a.level-1)*.035))));
+ }
+ const preview=G.previews(a,r,'sanctuary').find(x=>x.type==='hot').metrics;
+ assert.equal(preview.hot,Math.max(1,Math.round(oldValue('sanctuary',true)*.85)));
+ assert.equal(preview.duration,4);
+ assert.equal(G.previews(a,r,'mend').find(x=>x.type==='heal').metrics.heal,oldValue('mend',false));
+ assert.equal(G.view(r,a).players[0].fullStats.hotMultiplier,85);
+ b.hp=1;b.maxHp=1000;quiet(e);order(r,[a,b,e]);plan(r,a,'sanctuary');plan(r,b,'strike',e.id);G.resolve(r);
+ assert.equal(b.hp,1+preview.hot);
+ assert.equal(b.hots[0].amount,preview.hot);
+ assert.equal(b.hots[0].turns,preview.duration-1);
+ assert.equal(G.effectDetails(b).find(x=>x.key==='hot').value,preview.hot);
+});
+
+test('v4.3.2 heavy single-target foes gain 15% native single attack power only; telegraph and real damage agree',()=>{
+ const r=fight(setup(['monk','warden']),'battle','brute'),[a,b]=r.players,e=r.enemies[0];
+ e.affix=null;e.affixes=[];e.affixTier=0;r.turn=3;G.assignIntents(r);
+ assert.equal(e.intent.label,'骨砕き');assert.equal(e.intent.heavy,true);
+ assert.equal(e.intent.damage,Math.round(25*.84*1.15));assert.equal(e.intent.baseDamage,e.intent.damage);
+ const target=r.players.find(p=>p.id===e.intent.targets[0]);target.shield=0;target.barriers=[];
+ const forecast=G.view(r,target).enemies[0];assert.equal(forecast.previewDamage,e.intent.damage);assert.equal(forecast.intent.heavy,true);
+ const before=target.hp,expected=G.defenseResult(target,e.intent.damage).damage;
+ r.liveResolution=true;order(r,[e,a,b]);plan(r,a,'strike',e.id);plan(r,b,'strike',e.id);G.resolve(r);G.resolve(r);
+ assert.equal(before-target.hp,expected);
+ const h=fight(setup(['monk','warden']),'battle','hound');h.enemies[0].affix=null;h.enemies[0].affixes=[];h.turn=1;G.assignIntents(h);assert.equal(h.enemies[0].intent.heavy,true);assert.equal(h.enemies[0].intent.damage,Math.round(26*.84*1.15));
+ h.turn=2;G.assignIntents(h);assert.equal(h.enemies[0].intent.kind,'area');assert.equal(h.enemies[0].intent.damage,Math.round(13*.84));
+ const k=fight(setup(['monk','warden']),'elite','elite_knight');k.enemies[0].affix=null;k.enemies[0].affixes=[];k.turn=2;G.assignIntents(k);assert.equal(k.enemies[0].intent.kind,'single');assert.equal(k.enemies[0].intent.heavy,false);assert.equal(k.enemies[0].intent.damage,Math.round(35*.84));
+ const s=fight(setup(['monk','warden']),'battle','stalker');s.enemies[0].affix=null;s.enemies[0].affixes=[];s.turn=1;G.assignIntents(s);assert.equal(s.enemies[0].intent.heavy,false);assert.equal(s.enemies[0].intent.damage,Math.round(12*.84));
+});
+
+test('v4.3.3 uncapped break bonus grows beyond +6 and previews match applied poise',()=>{
+ const r=setup(['monk','warden']),a=r.players[0],b=r.players[1];
+ const expectedRaw=()=>P.stats(a).break||0;
+ G.acquire(r,a,'spark');a.talents.precision=12;
+ for(const slot of ['weapon','armor','accessory1','accessory2']){
+  const type=slot.startsWith('accessory')?'accessory':slot,t=Object.values(R.GEAR).find(i=>i.slot===type);
+  G.dropGear(r,a,{id:'break-'+slot,slot:type,template:t.id,rarity:0,tier:5,stats:{break:1},affixes:[],refine:9,refinePaid:0});
+ }
+ let full=G.view(r,a).players[0].fullStats;
+ assert.equal(full.breakRaw,19);assert.equal(expectedRaw(),18);assert.equal(full.breakBonus,15);
+ assert.equal(G.breakValue(a,9),24);
+ a.inventory[0].stats.break+=2;full=G.view(r,a).players[0].fullStats;
+ assert.equal(full.breakRaw,21);assert.equal(full.breakBonus,16);assert.equal(G.breakValue(a,9),25);assert.equal(G.breakValue(a,0),0);
+ a.skillRanks.iron_palm=5;fight(r);const e=r.enemies[0];quiet(e);e.poise=0;
+ const view=G.view(r,a),preview=view.skillPreviews.iron_palm[0].metrics.break;assert.equal(preview,25);assert.equal(view.targetPreviews.iron_palm[e.id][0].break,25);
+ order(r,[a,b,e]);plan(r,a,'iron_palm',e.id);plan(r,b,'strike',e.id);G.resolve(r);
+ assert.equal(e.poise,25);assert.ok(r.battleLog.some(l=>l.text.includes('崩し +25')&&l.text.includes('付与 25')));
+ // True enemy gauge limits and BREAK behavior still apply.
+ e.poise=0;e.maxPoise=20;quiet(e);e.maxPoise=20;order(r,[a,b,e]);plan(r,a,'iron_palm',e.id);plan(r,b,'strike',e.id);G.resolve(r);
+ assert.equal(e.poise,20);assert.equal(e.broken,true);assert.ok(r.battleLog.some(l=>l.text.includes('崩し +20')&&l.text.includes('付与 25')));
+});
+
+test('v4.3.3 boss active healing scales by max HP and phase, is predictable and sealable, ordinary healing unchanged',()=>{
+ let amounts=[];
+ for(const n of [2,6]){
+  const r=fight(setup(['binder',...Array(n-1).fill('warden')]),'boss','devourer',24),e=r.enemies[0];
+  e.affix=null;e.affixes=[];e.hp=Math.floor(e.maxHp*.7);r.turn=2;G.assignIntents(r);
+  assert.equal(e.intent.label,'魂喰らいの再生');assert.equal(e.intent.healing,70+Math.ceil(e.maxHp*.05));
+  amounts.push(e.intent.healing);
+  e.hp=Math.floor(e.maxHp*.3);r.turn=3;G.assignIntents(r);
+  const before=e.hp,amount=85+Math.ceil(e.maxHp*.07);assert.equal(e.intent.healing,amount);assert.equal(e.intent.bossHealRate,.07);
+  const view=G.view(r,r.players[0]).enemies[0].intent;
+  assert.equal(view.healing,amount);assert.equal(view.baseHealing,85);assert.equal(view.bonusHealing,Math.ceil(e.maxHp*.07));
+  r.liveResolution=true;order(r,[e,...r.players]);for(const p of r.players)plan(r,p,'strike',e.id);G.resolve(r);G.resolve(r);
+  assert.equal(e.hp,before+amount);
+ }
+ assert.ok(amounts[1]>amounts[0]*2);
+ const s=fight(setup(['binder','warden']),'boss','devourer',24),e=s.enemies[0],[a,b]=s.players;
+ e.hp=Math.floor(e.maxHp*.3);rSeal();function rSeal(){s.turn=3;G.assignIntents(s);e.affix=null;e.affixes=[];s.liveResolution=true;order(s,[a,e,b]);plan(s,a,'bd_seal',e.id);plan(s,b,'strike',e.id);G.resolve(s);G.resolve(s);const hp=e.hp;G.resolve(s);assert.equal(e.hp,hp);assert.ok(s.battleLog.some(l=>l.text.includes('術式封印で阻止')));}
+ const normal=fight(setup(['monk','warden']),'battle','cleric',24),foe=normal.enemies[0];
+ normal.turn=1;for(let i=1;i<=6&&foe.intent.kind!=='heal';i++){normal.turn=i;G.assignIntents(normal);}
+ assert.equal(foe.intent.kind,'heal');assert.equal(foe.intent.healing,16+5*6);assert.equal(foe.intent.bossHealRate,0);
+});
+
+test('v4.3.4 monk is an armor-scaling brawler; skill preview, target damage and execution agree',()=>{
+ const r=setup(['monk','warden']),[a,b]=r.players;
+ assert.equal(a.maxHp,119);assert.equal(G.attackPower(a),20);assert.equal(G.view(r,a).players[0].fullStats.defense,6);
+ const read=()=>G.previews(a,r,'iron_palm')[0];assert.equal(read().metrics.armorBonus,3);assert.equal(read().metrics.damage,22);
+ const normal=G.previews(a,r,'strike')[0].metrics.damage;
+ const item={id:'armor-build',template:'v41a1',slot:'armor',stats:{armor:20},rarity:0,tier:1,affixes:[],refine:0,refinePaid:0};G.dropGear(r,a,item);
+ assert.equal(read().metrics.armorBonus,13);assert.equal(read().metrics.damage,32);assert.match(read().text,/防御力由来の基礎威力 \+13/);
+ assert.equal(G.previews(a,r,'strike')[0].metrics.damage,normal);
+ item.stats.armor=200;assert.equal(read().metrics.armorBonus,18);assert.equal(read().metrics.damage,37);
+ fight(r);const e=r.enemies[0];quiet(e);e.shield=0;e.affix=null;e.affixes=[];e.poise=0;r.liveResolution=true;order(r,[a,b,e]);plan(r,a,'iron_palm',e.id);plan(r,b,'strike',e.id);
+ const result=G.view(r,a).targetPreviews.iron_palm[e.id][0],hp=e.hp;firstAction(r);assert.equal(hp-e.hp,result.normal);assert.equal(e.poise,result.break);
+ assert.ok(R.SKILLS.u_monk.effects.some(o=>o.type==='intercept'&&o.value===40));assert.ok(R.SKILLS.u_monk.effects.some(o=>o.type==='hit'&&o.armorScale>0));
+ assert.equal(R.SKILLS.v4_monk_1.effects[0].points,12);
+});
+
+test('v4.3.4 initial monk breath protects allies and exposes active interception status',()=>{
+ const r=fight(setup(['monk','duelist'])),[a,b]=r.players,e=r.enemies[0];quiet(e);e.intent={kind:'single',label:'heavy hit',targets:[b.id],damage:60};r.liveResolution=true;
+ order(r,[a,e,b]);plan(r,a,'breath');plan(r,b,'strike',e.id);firstAction(r);
+ const status=G.view(r,b).players.find(p=>p.id===a.id).statuses.find(v=>v.key==='intercept');
+ assert.equal(status.value,35);assert.equal(a.barriers[0].amount,30);assert.equal(r.resolution.context.interceptor,a.id);
+ const before=b.hp,expected=G.defenseResult(b,39).damage,own=a.hp;
+ G.resolve(r);assert.equal(before-b.hp,expected);assert.equal(a.hp,own);assert.equal(a.barriers[0].amount,15);assert.ok(r.battleLog.some(l=>l.text.includes('21 肩代わり')));
+});
+
+test('v4.3.4 competing intercept actions use strongest rate regardless of action order',()=>{
+ for(const reversed of [false,true]){
+  const r=fight(setup(['monk','sentinel','duelist'])),[a,b,c]=r.players,e=r.enemies[0];quiet(e);e.intent={kind:'single',label:'heavy hit',targets:[c.id],damage:40};r.liveResolution=true;order(r,[...(reversed?[a,b]:[b,a]),e,c]);
+  plan(r,a,'breath');plan(r,b,'intercept');plan(r,c,'strike',e.id);G.resolve(r);G.resolve(r);G.resolve(r);
+  assert.equal(r.resolution.context.interceptor,b.id);assert.equal(r.resolution.context.interceptRate,.5);
+  const before=c.hp,expected=G.defenseResult(c,20).damage;G.resolve(r);assert.equal(before-c.hp,expected);
+ }
+});
+
+test('v4.4 pyroclast earns heat per distinct enemy, checks cost and spends once',()=>{
+ const {r,a,es}=randomFixture('pyroclast','pc_ring',4);assert.equal(a.heat,1);
+ const lines=firstAction(r);assert.equal(es.filter(e=>e.hp<e.maxHp).length,4);assert.equal(a.heat,4);assert.equal(a.charge,1);
+ const r2=fight(setup(['pyroclast','warden'])),[p,b]=r2.players,e=r2.enemies[0];quiet(e);
+ p.heat=2;assert.throws(()=>plan(r2,p,'pc_detonate'),/爆熱不足/);
+ p.heat=3;plan(r2,p,'pc_detonate');order(r2,[p,b,e]);r2.liveResolution=true;
+ const hp=e.hp;firstAction(r2);assert.equal(p.heat,0);assert.ok(e.hp<hp);assert.equal(p.charge,1);assert.equal(p.energy,p.maxEnergy-R.SKILLS.pc_detonate.cost);
+});
+test('v4.4 volleyer keeps all hits on selected enemy with accurate preview and stops on kill',()=>{
+ for(const lethal of [false,true]){
+  const r=fight(setup(['volleyer','warden'])),[a,b]=r.players,template=r.enemies[0];
+  const es=r.enemies=[{...template,id:'f1',name:'敵1',effects:{},affixes:[],shield:0},{...template,id:'f2',name:'敵2',effects:{},affixes:[],shield:0}];es.forEach(quiet);
+  if(lethal)es[1].hp=1;
+  a.aim=1;assert.throws(()=>plan(r,a,'vl_focus',es[1].id),/焦点不足/);
+  order(r,[a,b,...es]);r.liveResolution=true;plan(r,a,'vl_rapid',es[1].id);
+  const forecast=G.view(r,a).targetPreviews.vl_rapid[es[1].id][0],hp=es[1].hp,lines=firstAction(r);assert.equal(forecast.randomKind,'targetHits');
+  assert.equal(hitLines(lines).length,lethal?1:3);assert.equal(es[0].hp,es[0].maxHp);assert.equal(a.aim,2);assert.equal(a.charge,1);
+  assert.ok(hp-es[1].hp>=forecast.soloNormal.damage&&hp-es[1].hp<=(forecast.soloCrit||forecast.soloNormal).damage);
+ }
+});
+test('v4.4 wardweaver counts successful protective targets and patches only real barriers within cap',()=>{
+ const {r,a,b,es}=randomFixture('wardweaver','ww_party',1);
+ b.shield=Math.floor(b.maxHp*.55);const lines=firstAction(r);
+ assert.equal(a.crystal,2);assert.ok(a.barriers.length);assert.equal(b.barriers.length,0);
+ assert.equal(b.shield,Math.floor(b.maxHp*.55));assert.ok(lines.some(l=>l.text.includes('晶核')));
+ for(const exists of [false,true]){
+  const rr=fight(setup(['wardweaver','warden'])),[p,q]=rr.players,e=rr.enemies[0];quiet(e);
+  q.barriers=exists?[{amount:20,turns:1}]:[];q.shield=0;order(rr,[p,q,e]);rr.liveResolution=true;plan(rr,p,'ww_patch',q.id);
+  firstAction(rr);assert.equal(q.barriers.length,exists?1:0);
+  if(exists){assert.equal(q.barriers[0].turns,2);assert.ok(q.barriers[0].amount>20);assert.ok(q.barriers[0].amount<=Math.floor(q.maxHp*.55));}
+ }
+});
+test('v4.4 hexplague reduces active boss healing and regenerating affixes, without stacking weaker cuts',()=>{
+ const r=fight(setup(['hexplague','warden']),'boss','devourer',24),[a,b]=r.players,e=r.enemies[0];e.affix=null;e.affixes=[];e.hp=Math.floor(e.maxHp*.7);r.turn=2;G.assignIntents(r);assert.equal(e.intent.kind,'heal');
+ G.applyStatus(r,e,'healblock',3,3,a.id);G.applyStatus(r,e,'healblock',5,1,a.id);assert.equal(e.effects.healblock.tier,3);assert.equal(e.effects.healblock.turns,3);
+ const hp=e.hp,f=G.view(r,a).enemies[0].healForecast[0];assert.equal(f.rate,30);assert.equal(f.allowed,Math.floor(e.intent.healing*.7+1e-9));
+ r.liveResolution=true;order(r,[e,a,b]);plan(r,a,'strike',e.id);plan(r,b,'strike',e.id);firstAction(r);assert.equal(e.hp,hp+f.actual);
+ const rr=fight(setup(['hexplague','warden'])),[p,q]=rr.players,t=rr.enemies[0];quiet(t);rr.enemies=[t];t.hp=5000;t.affix=null;t.affixes=[{id:'regenerate',tier:2}];G.applyStatus(rr,t,'healblock',3,7,p.id);
+ plan(rr,p,'guard');plan(rr,q,'guard');order(rr,[p,q,t]);G.resolve(rr);assert.equal(t.hp,5072);
+});
+
+test('v4.5 expanded content, seeded chapter variants, floor gated encounters and event route options',()=>{
+ assert.equal(R.BOSSES.length,18);assert.equal(R.BOSS_POOLS.length,9);assert.equal(R.ENCOUNTERS.length,30);assert.equal(R.ELITES.length,16);assert.equal(Object.keys(R.ENEMIES).length,52);
+ const seen=new Set();for(let seed=1;seed<=40;seed++){
+  const r=setup(['duelist','warden'],'story',seed),events=r.map.flatMap(f=>f.nodes.filter(n=>n.kind==='event').map(n=>n.event));
+  assert.equal(new Set(events).size,events.length);
+  for(const f of r.map){
+   if(f.floor%4===0){const k=f.nodes[0].types[0];assert.ok(R.BOSS_POOLS[f.act-1].includes(k));seen.add(k);}
+   if(f.floor%4===2)assert.ok(f.nodes.some(n=>n.kind==='event'));
+   for(const n of f.nodes){if(n.kind==='event')assert.ok((R.EVENTS[n.event].minFloor||1)<=f.floor);
+    if(['battle','elite'].includes(n.kind)){const data=(n.kind==='battle'?R.ENCOUNTERS:R.ELITES).find(c=>c.name===n.name);assert.ok(data&&(data.minFloor||1)<=f.floor);}
+   }
+  }
+ }
+ assert.equal(seen.size,18);
+});
+test('v4.5 all enemy patterns including both boss phases generate valid telegraphs',()=>{
+ const kinds=['single','multi','area','heal','barrier','rebuild','purify','buff'];for(const [type,info] of Object.entries(R.ENEMIES)){
+  const boss=R.BOSSES.includes(type),r=fight(setup(['monk','warden','duelist','binder','ranger','wardweaver']),boss?'boss':'battle',type,36),e=r.enemies[0];r.enemies=[e];
+  const seen=new Set();for(const phase of boss?[1,2]:[1]){e.hp=phase===1?e.maxHp:Math.floor(e.maxHp*.45);
+   for(let turn=1;turn<=12;turn++){r.turn=turn;G.assignIntents(r);G.initiative(r);const v=G.view(r,r.players[0]).enemies[0],i=v.intent;
+    assert.ok(kinds.includes(i.kind),type+' '+i.kind);assert.ok(Number.isFinite(v.previewDamage));assert.ok(i.label);seen.add(i.label);assert.ok(i.targets.every(id=>r.players.some(p=>p.id===id)));
+    for(const st of [...v.intentStatuses,...v.intentBuffs])assert.ok(st.tier>=1&&st.tier<=7&&st.turns>=1, type);
+    if(i.kind==='buff')assert.ok(v.intentBuffs.length>0);if(i.kind==='heal')assert.ok(i.healing>0);
+    if(i.hits>1)assert.equal(v.intentHits.reduce((n,x)=>n+x,0),v.previewDamage);
+   }
+  }
+  assert.ok(seen.size>=2,type);
+ }
+});
+test('v4.5 enemy heal-block tier progresses I to VII and applies exactly as forecast; shield prevents status',()=>{
+ for(const [floor,tier] of [[1,1],[5,1],[6,2],[11,3],[16,4],[21,5],[26,6],[31,7],[36,7],[80,7]]){
+  const r=fight(setup(['monk','warden']),'boss','eclipsesovereign',floor),[a,b]=r.players,e=r.enemies[0];
+  e.affix=null;e.affixes=[];e.effects={};r.turn=1;G.assignIntents(r);const v=G.view(r,a).enemies[0];
+  assert.equal(R.ENEMY_TIER(floor),tier);assert.equal(v.intentStatuses.find(x=>x.key==='healblock').tier,tier);
+  e.intent.targets=[a.id];e.intent.damage=2;e.intent.baseDamage=2;a.hp=a.maxHp;order(r,[e,a,b]);r.liveResolution=true;plan(r,a,'strike',e.id);plan(r,b,'strike',e.id);firstAction(r);
+  assert.equal(a.effects.healblock.tier,tier);
+  a.hp=1;const actual=G.heal(r,a,100);assert.equal(actual,Math.floor(100*(1-tier*.1)+1e-9));
+ }
+ const r=fight(setup(['monk','warden']),'boss','eclipsesovereign',36),[a,b]=r.players,e=r.enemies[0];r.turn=1;G.assignIntents(r);e.intent.targets=[a.id];e.intent.damage=2;e.intent.baseDamage=2;a.shield=20;order(r,[e,a,b]);r.liveResolution=true;plan(r,a,'strike',e.id);plan(r,b,'strike',e.id);firstAction(r);assert.ok(!a.effects.healblock);
+});
+test('v4.5 enemy buffs tier VII, power and defense scaling, seal prevents buff and dispel removes highest priority',()=>{
+ const r=fight(setup(['binder','warden']),'boss','ashregent',36),[a,b]=r.players,e=r.enemies[0];e.affix=null;e.affixes=[];r.turn=3;G.assignIntents(r);assert.equal(e.intent.kind,'buff');assert.equal(G.view(r,a).enemies[0].intentBuffs[0].tier,7);
+ r.liveResolution=true;order(r,[e,a,b]);plan(r,a,'strike',e.id);plan(r,b,'strike',e.id);firstAction(r);assert.equal(e.effects.power.tier,7);
+ r.turn=4;G.assignIntents(r);assert.equal(G.view(r,a).enemies[0].previewDamage,e.intent.damage+28);
+ const rr=fight(setup(['binder','warden']),'boss','crystalwyrm',20),[p,q]=rr.players,t=rr.enemies[0];t.affix=null;t.affixes=[];rr.turn=2;G.assignIntents(rr);
+ assert.equal(t.intent.kind,'buff');order(rr,[p,t,q]);rr.liveResolution=true;plan(rr,p,'bd_seal',t.id);plan(rr,q,'strike',t.id);firstAction(rr);G.resolve(rr);assert.ok(!t.effects.fortify);
+ const d=fight(setup(['binder','warden']),'boss','crystalwyrm',36),[u,w]=d.players,x=d.enemies[0];quiet(x);x.affix=null;x.affixes=[];x.shield=0;
+ G.applyStatus(d,x,'fortify',3,7);G.applyStatus(d,x,'power',3,7);G.applyStatus(d,x,'haste',3,7);
+ const reduced=G.attackFormula(u,x,100,'strike').normal,full=G.attackFormula(u,{...x,effects:{}},100,'strike').normal;assert.equal(reduced,Math.floor(full*.72));assert.ok(G.effectDetails(x).some(v=>v.key==='fortify'&&v.good&&v.description.includes('28%')));
+ order(d,[u,w,x]);d.liveResolution=true;plan(d,u,'bd_cut',x.id);const forecast=G.view(d,u).targetPreviews.bd_cut[x.id][0],hp=x.hp;firstAction(d);assert.ok(!x.effects.fortify&&x.effects.power&&x.effects.haste);assert.equal(hp-x.hp,forecast.normal);
+});
+test('v4.5 enemy multi-hit damage forecast matches actual mitigation, single drain and status application',()=>{
+ const r=fight(setup(['monk','warden']),'battle','sawbeast',36),[a,b]=r.players,e=r.enemies[0];quiet(e);e.affix=null;e.affixes=[];r.enemies=[e];e.intent={kind:'single',label:'三重攻撃',targets:[a.id],damage:60,baseDamage:60,hits:3,drain:8,stripShield:.25,statuses:[{key:'bleed',turns:1,shift:0}]};a.shield=16;a.barriers=[];
+ order(r,[e,a,b]);r.liveResolution=true;plan(r,a,'strike',e.id);plan(r,b,'strike',e.id);a.energy=70;
+ const v=G.view(r,a),forecast=v.incoming[e.id],hp=a.hp;assert.deepEqual(v.enemies[0].intentHits,[20,20,20]);firstAction(r);assert.equal(hp-a.hp,forecast.damage);assert.equal(a.energy,62);assert.equal(a.effects.bleed.tier,7);assert.equal(r.battleLog.filter(l=>l.text.includes('Tier 7')&&l.text.includes(a.name)).length,1);
+});
+test('v4.5 all 56 events and choices execute in multiple seeds; resource costs validate, paid event refine is refundable',()=>{
+ for(const [id,event] of Object.entries(R.EVENTS))for(const opt of event.choices)for(const seed of [42,123]){
+  const r=setup(['monk','warden'],'story',seed),a=r.players[0];a.shards=100;a.insight=100;a.ore=100;G.dropGear(r,a,P.generate(r,G.rng,{slot:'weapon'}));
+  G.enter(r,{id,kind:'event',name:event.name,event:id});G.choose(r,a,r.seq,opt.id);G.resolve(r);
+  assert.ok(Number.isFinite(a.hp)&&a.hp>=1&&a.hp<=a.maxHp&&a.ore>=0&&a.insight>=0&&a.shards>=0,id+' '+opt.id);
+ }
+ const r=setup(['monk','warden']),a=r.players[0];a.ore=3;a.insight=3;G.enter(r,{id:'silver_forge',kind:'event',name:'銀火',event:'silver_forge'});
+ assert.throws(()=>G.choose(r,a,r.seq,'temper'),/鍛晶/);assert.throws(()=>G.choose(r,a,r.seq,'smelt'),/技晶/);
+ a.ore=10;const atk=a.atkBonus;G.choose(r,a,r.seq,'temper');G.resolve(r);assert.equal(a.ore,8);assert.equal(a.atkBonus,atk+4);
+ const s=setup(['warden','monk']),p=s.players[0];p.ore=10;G.enter(s,{id:'old_guardian',kind:'event',name:'老いた守り手',event:'old_guardian'});assert.throws(()=>G.choose(s,p,s.seq,'repair_gear'),/精錬/);
+ const item=P.generate(s,G.rng,{slot:'weapon'});G.dropGear(s,p,item);G.choose(s,p,s.seq,'repair_gear');G.resolve(s);assert.equal(item.refine,1);assert.equal(item.refinePaid,4);assert.equal(p.ore,8);
+ G.buildAction(s,p,s.seq,{action:'unequip',slot:'weapon'});G.buildAction(s,p,s.seq,{action:'salvage',itemId:item.id});assert.ok(p.ore>=12);
 });
