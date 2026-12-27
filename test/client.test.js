@@ -11,7 +11,7 @@ class El {
 function client(){
  const els={},document={getElementById:id=>els[id]??=new El(),createElement:tag=>new El(tag)},ctx=vm.createContext({document,setInterval(){},setTimeout(){},console,sessionStorage:{getItem(){return null;},setItem(){},removeItem(){}}});
  const run=code=>vm.runInContext(code,ctx);
- for(const f of ['expansion.js','rebalance.js','v4.js','v41.js','v42.js','v43.js','v44.js','v45.js','rules.js','client.js'])run(fs.readFileSync(path.join(__dirname,'../public',f),'utf8'));
+ for(const f of ['expansion.js','rebalance.js','v4.js','v41.js','v42.js','v43.js','v44.js','v45.js','v46.js','rules.js','client.js'])run(fs.readFileSync(path.join(__dirname,'../public',f),'utf8'));
  return {els,run,load:s=>run('state=JSON.parse('+JSON.stringify(JSON.stringify(s))+');render();')};
 }
 const all=e=>[e,...e.children.flatMap(all)];
@@ -128,4 +128,16 @@ test('v4.5 enemy tier, buff value, multi-hit and event resource gates are visibl
  r.turn=1;G.assignIntents(r);c.load(G.view(r,a));assert.match(html(),/3連撃・各/);
  G.enter(r,{id:'forge-event',kind:'event',event:'silver_forge',name:'銀火の職人'});a.insight=1;a.ore=1;c.load(G.view(r,a));assert.match(html(),/技晶 4/);assert.match(html(),/鍛晶 4/);
  const cards=all(c.els.stage).filter(e=>e.innerHTML.includes('技晶を溶かす'));assert.ok(cards.some(card=>all(card).some(el=>el.textContent==='選ぶ'&&el.disabled)));
+});
+test('v4.6 independent enemy telegraphs, slow skills, overbreak, disabled magic and relic rank render',()=>{
+ const a=G.player('A','arcanist'),b=G.player('B','warden'),r=G.room('123456',a);b.ready=true;r.players.push(b);
+ G.start(r,{seed:46});r.floor=28;r.act=7;G.enter(r,{id:'boss',kind:'boss',name:'試験',types:['clockgod']});const e=r.enemies[0];e.intent={kind:'single',label:'一撃',targets:[a.id],damage:12,priority:1};e.extraIntents=[{kind:'single',label:'追撃',targets:[b.id],damage:4,priority:0},{kind:'single',label:'溜め',targets:[a.id],damage:5,priority:-1}];
+ e.broken=true;e.overbreak=5;e.breakSkip=false;G.initiative(r);a.energy=100;G.applyStatus(r,a,'silence',1,1,e.id);G.acquire(r,a,'heart');G.acquire(r,a,'heart');
+ const c=client();c.load(G.view(r,a));const elements=all(c.els.stage),cards=elements.filter(o=>o.className.startsWith('enemy-card'));
+ assert.ok(cards.some(x=>x.innerHTML.includes('3回行動')&&x.innerHTML.includes('OVERBREAK')&&x.innerHTML.includes('行動 3')));
+ const nova=elements.find(o=>o.className.startsWith('skill')&&o.innerHTML.includes(RulesName('nova')));assert.ok(nova?.disabled&&nova.innerHTML.includes('最遅'));
+ assert.ok(!c.els['skip-wait'].hidden);
+ c.run("buildTab='relic';renderBuild();");assert.ok(all(c.els['build-content']).some(e=>e.innerHTML.includes('R2/3')&&e.innerHTML.includes('次 R3')));
+ c.load(G.view(r,b));assert.ok(c.els['skip-wait'].hidden);
+ function RulesName(k){return require('../public/rules').SKILLS[k].name;}
 });

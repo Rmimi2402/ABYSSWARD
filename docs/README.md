@@ -1,6 +1,6 @@
-# ABYSSWARD v4.5.0 ゲームデータ集
+# ABYSSWARD v4.6.0 ゲームデータ集
 
-協力型ターン制ローグライクRPG「ABYSSWARD」の現行v4.5.0データリファレンス。GitHub上で各Markdownを閲覧できる。
+協力型ターン制ローグライクRPG「ABYSSWARD」の現行v4.6.0データリファレンス。GitHub上で各Markdownを閲覧できる。
 
 ## 目次
 
@@ -9,8 +9,10 @@
 | [職業一覧](classes/README.md) | 全20職の比較・パッシブ・初期ステータス・職別ページ |
 | [共通スキル](skills/README.md) | 全6種の共通技 |
 | [装備一覧](equipment/README.md) | 全120種、部位別・レアリティ・接辞・精錬・分解 |
-| [遺物一覧](relics.md) | 全72種、レアリティ別・抽選確率・効果 |
+| [遺物一覧](relics.md) | 全72種、レアリティ別・抽選確率・R1〜R3の効果 |
 | [成長・計算・用語](mechanics.md) | ランク強化、回復、盾、崩し、状態異常、才能、ステータスの意味 |
+| [v4.6.0 戦闘仕様](combat-v46.md) | 複数行動・OVERBREAK・行動制限・ホストの待機スキップ |
+| [敵・味方の行動優先度一覧](enemy-priorities.md) | 敵の最速・最遅技、味方の最遅技一覧 |
 
 ## 職業別ページ
 
@@ -55,4 +57,4 @@
 
 このフォルダ `docs/` を既存リポジトリのルートにコピーし、コミットする。既存のルートREADMEに `[ゲームデータ集](docs/README.md)` を追加すると、このページへ誘導できる。
 
-参照元：ABYSSWARD v4.5.0 の最終統合ルール、`engine.js`、`progression.js`（詳細は[計算ルール](mechanics.md)）。
+参照元：ABYSSWARD v4.6.0 の最終統合ルール、`engine.js`、`progression.js`（詳細は[計算ルール](mechanics.md)）。

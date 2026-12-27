@@ -117,3 +117,12 @@ dialog{color:var(--ink);background:#142132;border:1px solid #526b7f;border-radiu
 .resource-meter.aim .resource-pips .filled{background:#8ed8a5;border-color:#b0f4be;box-shadow:0 0 7px #84dca066}
 .resource-meter.crystal .resource-pips .filled{background:#88cffa;border-color:#c4ebff;box-shadow:0 0 7px #83cfff66}
 .heal-forecast{margin-top:6px;border-top:1px solid #64768e;padding-top:6px;color:#c9e2fa;font-size:12px;line-height:1.5}
+
+/* v4.6 independent enemy turns and overbreak */
+.intent-action { border:1px solid var(--line,#354a60); border-radius:8px; padding:6px; margin-top:6px; }
+.intent-action-head { display:flex; align-items:center; justify-content:space-between; gap:6px; color:#cbd9ec; font-size:12px; padding:3px 4px; }
+.intent-action-head span { color:#dcb688; font-variant-numeric:tabular-nums; }
+.intent-action .intent { margin-top:3px; }
+.overbreak { color:#f2b976; }
+.overbreak-bar > div, .overbreak-bar > span { background:#d99548; }
+.order-main { min-width:0; }

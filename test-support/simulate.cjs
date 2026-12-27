@@ -18,19 +18,19 @@ function simulate(seed,classes,{mode='story',difficulty='abyss',stop=0,smart=tru
    if(avail[0]&&p.equipment[slot]!==avail[0].id)G.buildAction(r,p,r.seq,{action:'equip',itemId:avail[0].id,slot});
   }
   for(const i of [...p.inventory])if(!Object.values(p.equipment).includes(i.id))G.buildAction(r,p,r.seq,{action:'salvage',itemId:i.id});
-  while(p.talentPoints){const keys=(h||role==='wardweaver')?['devotion','vitality','spirit','fortitude','agility','might','precision']:['might','vitality','fortitude','spirit','agility','precision','devotion'];const k=keys.find(k=>(p.talents[k]||0)<R.MAX_TALENT);if(!k)break;G.buildAction(r,p,r.seq,{action:'talent',key:k});}
+  while(p.talentPoints){const keys=(h||role==='wardweaver')?['devotion','vitality','spirit','fortitude','efficiency','agility','might','precision','resolve','breaker']:['might','vitality','fortitude','breaker','efficiency','spirit','agility','precision','devotion','resolve'];const k=keys.find(k=>(p.talents[k]||0)<R.MAX_TALENT);if(!k)break;G.buildAction(r,p,r.seq,{action:'talent',key:k});}
   const k=role==='pyroclast'?'pc_ring':role==='volleyer'?'vl_rapid':role==='wardweaver'?'ww_party':role==='hexplague'?'hx_strike':role==='gunner'?'gn_pierce':role==='scoreweaver'?'sw_chorus':role==='prismguard'?'pg_return':h?priority[role][0]:role==='monk'?'iron_palm':role==='sentinel'?'bulwark':role==='duelist'?'flurry':role==='ranger'?'piercing_arrow':priority[role].find(k=>S[k].effects.some(o=>o.type==='hit'&&(o.attackScale??1)>=.9))||priority[role][0];while(p.insight>=R.trainCost(p.skillRanks[k]||1)&&(p.skillRanks[k]||1)<R.SKILL_RANK_MAX)G.buildAction(r,p,r.seq,{action:'train',key:k});
-  for(const i of P.equipped(p).sort((a,b)=>a.refine-b.refine)){if(i.tier>=Math.max(1,Math.ceil(r.floor/4)-1)&&i.refine<3&&p.ore>=R.refineCost(i.refine))G.buildAction(r,p,r.seq,{action:'refineItem',itemId:i.id});}
+  for(const i of P.equipped(p).sort((a,b)=>a.refine-b.refine)){if(i.tier>=Math.max(1,Math.ceil(r.floor/4)-1)&&i.refine<(r.floor>=36?5:3)&&p.ore>=R.refineCost(i.refine))G.buildAction(r,p,r.seq,{action:'refineItem',itemId:i.id});}
  }
  while(r.phase!=='result'&&steps++<1500){
   if(r.phase==='prepare'){r.players.forEach(build);G.resolve(r);continue;}
   if(r.phase==='combat'){
-   const es=G.enemies(r),ps=G.alive(r);for(const e of es){encounters.add(e.type);for(const v of Object.values(e.effects||{}))if(v.tier&&r.enemies.some(x=>x.id===v.owner))enemyTierSeen.add(v.tier);}for(const p of ps)for(const v of Object.values(p.effects||{}))if(v.tier&&r.enemies.some(e=>e.id===v.owner))enemyTierSeen.add(v.tier);const weaker=[...es].sort((a,b)=>a.hp+a.shield-b.hp-b.shield)[0],danger=Object.fromEntries(ps.map(p=>[p.id,es.filter(e=>e.intent.targets.includes(p.id)).reduce((n,e)=>n+e.intent.damage*(e.sap?.8:1),0)]));
-   const statusThreat=q=>Object.entries(q.effects||{}).reduce((n,[key,v])=>n+(['bleed','poison','burn'].includes(key)?v.tier*2.1: key==='healblock'?v.tier*(q.hp<q.maxHp*.85?2:1):['vulnerable','weaken'].includes(key)?v.tier:0),0);const afflicted=[...ps].sort((a,b)=>statusThreat(b)-statusThreat(a))[0],needy=[...ps].sort((a,b)=>a.energy/a.maxEnergy-b.energy/b.maxEnergy)[0];
+   const es=G.enemies(r),ps=G.alive(r);for(const e of es){encounters.add(e.type);for(const v of Object.values(e.effects||{}))if(v.tier&&r.enemies.some(x=>x.id===v.owner))enemyTierSeen.add(v.tier);}for(const p of ps)for(const v of Object.values(p.effects||{}))if(v.tier&&r.enemies.some(e=>e.id===v.owner))enemyTierSeen.add(v.tier);const weaker=[...es].sort((a,b)=>a.hp+a.shield-b.hp-b.shield)[0],danger=Object.fromEntries(ps.map(p=>[p.id,es.reduce((n,e)=>n+[e.intent,...(e.extraIntents||[])].filter(i=>i.targets.includes(p.id)).reduce((a,i)=>a+i.damage*(e.sap?.8:1),0),0)]));
+   const statusThreat=q=>Object.entries(q.effects||{}).reduce((n,[key,v])=>n+(R.CONTROL[key]?12:['bleed','poison','burn'].includes(key)?v.tier*2.1: key==='healblock'?v.tier*(q.hp<q.maxHp*.85?2:1):['vulnerable','weaken'].includes(key)?v.tier:0),0);const afflicted=[...ps].sort((a,b)=>statusThreat(b)-statusThreat(a))[0],needy=[...ps].sort((a,b)=>a.energy/a.maxEnergy-b.energy/b.maxEnergy)[0];
    const projected=Object.fromEntries(ps.map(p=>[p.id,Math.max(0,p.hp-(danger[p.id]||0)+(p.shield||0)+(p.barriers||[]).reduce((n,b)=>n+b.amount,0))]));
    const weak=[...ps].sort((a,b)=>projected[a.id]/a.maxHp-projected[b.id]/b.maxHp)[0];
    for(const p of ps){
-    const access=k=>G.skillList(p).includes(k)&&p.energy>=S[k].cost&&(!R.resourceForSkill(S[k])||(p[R.resourceForSkill(S[k]).key]||0)>=R.resourceForSkill(S[k]).cost)&&!(p.cooldowns[k]>0)&&(!S[k].ultimate||p.charge>=R.ULT_CHARGE);
+    const access=k=>G.skillList(p).includes(k)&&!R.skillBlock(p,k)&&p.energy>=S[k].cost&&(!R.resourceForSkill(S[k])||(p[R.resourceForSkill(S[k]).key]||0)>=R.resourceForSkill(S[k]).cost)&&!(p.cooldowns[k]>0)&&(!S[k].ultimate||p.charge>=R.ULT_CHARGE);
     let k='strike',target=weaker.id;
     if(smart){
      const fallen=r.players.find(q=>q.hp===0);
@@ -38,7 +38,7 @@ function simulate(seed,classes,{mode='story',difficulty='abyss',stop=0,smart=tru
      else if(R.HEALERS.includes(p.classId)&&access(C[p.classId].ultimate)&&(ps.filter(q=>q.hp<q.maxHp*.78).length>=2||ps.filter(q=>statusThreat(q)>=7).length>=2)){k=C[p.classId].ultimate;target=null;}
      else if(p.classId==='warden'&&statusThreat(afflicted)>=7&&access('purge')){k='purge';target=afflicted.id;}
      else if(p.classId==='alchemist'&&ps.filter(q=>statusThreat(q)>=6).length>=2&&access('panacea')){k='panacea';target=null;}
-     else if(p.classId==='alchemist'&&Object.entries(afflicted.effects||{}).some(([key,v])=>['bleed','poison','burn'].includes(key)&&v.tier>=3)&&access('elixir')){k='elixir';target=afflicted.id;}
+     else if(p.classId==='alchemist'&&Object.entries(afflicted.effects||{}).some(([key,v])=>(R.CONTROL[key]||['bleed','poison','burn'].includes(key)&&v.tier>=3))&&access('elixir')){k='elixir';target=afflicted.id;}
      else if(p.classId==='warden'&&ps.filter(q=>q.maxHp-q.hp>20&&!q.hots?.length).length>=2&&access('sanctuary')){k='sanctuary';target=null;}
      else if(p.classId==='alchemist'&&ps.filter(q=>q.maxHp-q.hp>20&&!q.hots?.length).length>=2&&access('panacea')){k='panacea';target=null;}
      else if(R.HEALERS.includes(p.classId)&&weak.hp<weak.maxHp*.80&&access(p.classId==='warden'?'mend':'elixir')){k=p.classId==='warden'?'mend':'elixir';target=weak.id;}
@@ -47,7 +47,7 @@ function simulate(seed,classes,{mode='story',difficulty='abyss',stop=0,smart=tru
      else if(p.classId==='sentinel'&&access('bulwark')&&danger[weak.id]>weak.hp*.4&&(weak.barriers||[]).reduce((n,b)=>n+b.amount,0)<20){k='bulwark';target=weak.id;}
      else if(p.classId==='sentinel'&&access('rally')&&ps.filter(q=>danger[q.id]>=20).length>=2){k='rally';target=null;}
      else if(p.classId==='monk'&&p.hp>p.maxHp*.55&&weak!==p&&danger[weak.id]>weak.hp*.40&&access('breath')&&Object.entries(danger).reduce((total,[id,dmg])=>total+(id===p.id?dmg:dmg*.35),0)<p.hp*1.15+30){k='breath';target=null;}
-     else if(p.classId==='monk'&&access('mountain')&&ps.filter(q=>danger[q.id]>=20).length>=2&&ps.some(q=>projected[q.id]<q.maxHp*.5)){k='mountain';target=null;}
+     else if(p.classId==='monk'&&access('mountain')&&ps.filter(q=>danger[q.id]>=18).length>=2&&ps.some(q=>projected[q.id]<q.maxHp*.75)){k='mountain';target=null;}
      else if(p.classId==='gunner'&&access(C[p.classId].ultimate)){k=C[p.classId].ultimate;target=null;}
      else if(p.classId==='gunner'&&(p.ammo<1||p.energy<26)&&access('gn_reload')){k='gn_reload';target=null;}
      else if(p.classId==='prismguard'&&access(C[p.classId].ultimate)&&(p.echo>=2||es.some(e=>e.intent.targets.includes(p.id)))){k=C[p.classId].ultimate;target=null;}
@@ -90,8 +90,8 @@ function simulate(seed,classes,{mode='story',difficulty='abyss',stop=0,smart=tru
      else if(access(C[p.classId].ultimate)&&!R.HEALERS.includes(p.classId)){k=C[p.classId].ultimate;target=S[k].target==='enemy'?weaker.id:null;}
      else{const ks=G.skillList(p).filter(k=>access(k)&&S[k].effects.some(o=>o.type==='hit')&&k!=='feint').sort((a,b)=>scoreSkill(b)-scoreSkill(a));if(ks[0]){k=ks[0];target=S[k].target==='enemy'?weaker.id:null;}else if(!access('strike')&&access('focus')){k='focus';target=null;}}
     }
-    function scoreSkill(k){return S[k].effects.reduce((n,o)=>n+(o.type==='hit'?(G.attackPower(p)*(o.attackScale??1)+o.value+Math.min(o.armorCap||0,Math.floor((P.stat(p,'armor')+(p.relics.includes('iron')?3:0))*(o.armorScale||0)))+(o.echoScale||0)*(p.echo||0)+((weaker.broken?0:Math.min(o.points||0,weaker.maxPoise-weaker.poise)/(['randomHits','targetHits'].includes(o.target)?o.count:1))*(p.classId==='monk'?4:3)))*(o.target==='allEnemies'?es.length:o.target==='randomDistinct'?Math.min(es.length,o.count):['randomHits','targetHits'].includes(o.target)?o.count:1):o.type==='vulnerable'&&!weaker.vulnerable?15:0),0)-S[k].cost*.45;}
-    try{G.planning(r,p,r.seq,{skill:k,target});used.add(k);}catch{if(access('strike'))G.planning(r,p,r.seq,{skill:'strike',target:weaker.id});}
+    function scoreSkill(k){return S[k].effects.reduce((n,o)=>n+(o.type==='hit'?(G.attackPower(p)*(o.attackScale??1)+o.value+Math.min(o.armorCap||0,Math.floor((P.stat(p,'armor')+(p.relics.includes('iron')?3:0))*(o.armorScale||0)))+(o.echoScale||0)*(p.echo||0)+((weaker.broken?(weaker.overbroken?0:Math.min(o.points||0,Math.max(8,Math.ceil(weaker.maxPoise*.6))-(weaker.overbreak||0)))*.8:Math.min(o.points||0,weaker.maxPoise-weaker.poise)/(['randomHits','targetHits'].includes(o.target)?o.count:1))*(p.classId==='monk'?4:3)))*(o.target==='allEnemies'?es.length:o.target==='randomDistinct'?Math.min(es.length,o.count):['randomHits','targetHits'].includes(o.target)?o.count:1):o.type==='vulnerable'&&!weaker.vulnerable?15:0),0)-S[k].cost*.45;}
+    try{G.planning(r,p,r.seq,{skill:k,target});used.add(k);}catch{G.planning(r,p,r.seq,access('strike')?{skill:'strike',target:weaker.id}:{skill:'guard'});}
    }
    const boss=r.node.kind==='boss',t=r.turn;G.resolve(r);turns++;if(boss&&r.phase!=='combat')bossTurns.push([r.floor,t]);continue;
   }

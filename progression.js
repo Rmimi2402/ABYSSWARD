@@ -20,10 +20,10 @@ function effective(item){
 function equipped(p){return Object.values(p.equipment||{}).filter(Boolean).map(id=>p.inventory.find(x=>x.id===id)).filter(Boolean);}
 function stats(p){
  const out={};add(out,R.CLASSES[p.classId].passiveStats);
- for(const k of p.relics||[])add(out,R.RELICS[k]?.stats);
+ for(const k of new Set(p.relics||[]))for(const [key,v] of Object.entries(R.RELICS[k]?.stats||{}))add(out,{[key]:R.relicValue(p,k,v)});
  for(const item of equipped(p))add(out,effective(item));
  for(const [k,rank] of Object.entries(p.talents||{})){
-  const t=R.TALENTS[k];if(!t)continue;add(out,t.each,rank);if(t.step)add(out,t.step,Math.floor(rank/3));if(t.six)add(out,t.six,Math.floor(rank/6));
+  const t=R.TALENTS[k];if(!t)continue;add(out,t.each,rank);if(t.two)add(out,t.two,Math.floor(rank/2));if(t.step)add(out,t.step,Math.floor(rank/3));if(t.six)add(out,t.six,Math.floor(rank/6));
  }
  return out;
 }
