@@ -4,12 +4,59 @@ const R=Rules,{CLASSES,SKILLS,COMMON,RELICS,ENEMIES,ACTS,DIFFICULTY,MODES,RARITI
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const percent=(n,max)=>Math.max(0,Math.min(100,100*n/Math.max(1,max)));
 let state=null,identity=null,inFlight=null,draft={seq:-1,skill:null,target:null},connectionFailures=0,config={difficulty:'abyss',mode:'story',seconds:'120',prepSeconds:'180',stepSeconds:'3'},chatOpen=false,chatSeen=null,chatRoom=null,buildTab='gear',skillFilter='all',gearFilter='weapon',logTab='battle';
+// Keep ephemeral view state separate from the authoritative room state.
+const openedDetails=new Map(),viewScopes=new WeakMap();
+function detailKey(kind,id){return [state.id,state.runId,kind,id].join(':');}
+function preserveView(root,scope,draw){
+ const details=()=>Array.from(root.querySelectorAll('details[data-detail-key]'));
+ const scrolls=()=>Array.from(root.querySelectorAll('[data-scroll-key]'));
+ for(const el of details())openedDetails.set(el.dataset.detailKey,el.open);
+ const same=viewScopes.get(root)===scope,top=root.scrollTop||0,positions=new Map(scrolls().map(el=>[el.dataset.scrollKey,el.scrollTop]));
+ draw();
+ for(const el of details())if(openedDetails.has(el.dataset.detailKey))el.open=openedDetails.get(el.dataset.detailKey);
+ root.scrollTop=same?top:0;
+ for(const el of scrolls())el.scrollTop=same?(positions.get(el.dataset.scrollKey)||0):0;
+ viewScopes.set(root,scope);
+ // Bound retained detail state for very long endless expeditions.
+ while(openedDetails.size>500)openedDetails.delete(openedDetails.keys().next().value);
+}
+const roomScope=()=>[state.id,state.runId].join(':');
+let turnSound=true,audioContext=null,lastTurnCue=null,pendingTurnCue=null;
+try{turnSound=localStorage.getItem('abyssward.turnSound')!=='off';}catch{}
+function soundButton(){
+ const b=$('turn-sound');b.textContent='通知音 '+(turnSound?'ON':'OFF');b.setAttribute?.('aria-pressed',String(turnSound));
+}
+function selectableTurn(){
+ if(!state||state.phase!=='combat')return null;
+ const p=state.players.find(q=>q.id===state.me);
+ return p&&p.hp>0&&!p.locked?[state.id,state.runId,state.floor,state.turn,state.seq].join(':'):null;
+}
+function playTurnCue(){
+ if(!turnSound||!pendingTurnCue||pendingTurnCue!==selectableTurn()||audioContext?.state!=='running')return;
+ pendingTurnCue=null;
+ try{const t=audioContext.currentTime,o=audioContext.createOscillator(),g=audioContext.createGain();o.type='sine';o.frequency.setValueAtTime(880,t);g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.13,t+.012);g.gain.exponentialRampToValueAtTime(.001,t+.20);o.connect(g);g.connect(audioContext.destination);o.start(t);o.stop(t+.21);}catch{}
+}
+function unlockTurnAudio(){
+ if(!turnSound)return;
+ try{const Audio=globalThis.AudioContext||globalThis.webkitAudioContext;if(!Audio)return;if(!audioContext)audioContext=new Audio();if(audioContext.state!=='running')Promise.resolve(audioContext.resume()).then(playTurnCue).catch(()=>{});else playTurnCue();}catch{}
+}
+function syncTurnCue(){
+ const key=selectableTurn();
+ if(!key){pendingTurnCue=null;return;}
+ if(key===lastTurnCue)return;
+ lastTurnCue=key;pendingTurnCue=turnSound?key:null;playTurnCue();
+}
+$('turn-sound').onclick=()=>{turnSound=!turnSound;pendingTurnCue=null;try{localStorage.setItem('abyssward.turnSound',turnSound?'on':'off');}catch{}soundButton();if(turnSound)unlockTurnAudio();};
+document.addEventListener?.('pointerdown',unlockTurnAudio,{capture:true});
+document.addEventListener?.('keydown',unlockTurnAudio,{capture:true});
+document.addEventListener?.('click',unlockTurnAudio,{capture:true});
+soundButton();
 const kindNames={battle:'通常戦',elite:'精鋭戦',boss:'封印ボス',camp:'休息',forge:'鍛冶',cache:'宝庫',event:'イベント',merchant:'商人',academy:'学舎'};
 const phaseNames={lobby:'遠征隊ロビー',prepare:'ビルド調整',route:'進路選択',combat:'戦闘中',resolving:'行動処理中',reward:'遺物選択',camp:'安息の焚火',forge:'残響の鍛冶場',cache:'失われた宝庫',event:'イベント',merchant:'闇商人',academy:'古術の学舎',checkpoint:'帰還の決断',result:'遠征結果'};
 function status(text,kind=''){$('connection').textContent=text;$('connection').className='connection '+kind;}
 function error(text=''){$('error').textContent=text;$('error').hidden=!text;const el=$('build-error');if(el){el.textContent=text;el.hidden=!text;}}
 function saveSession(){try{if(identity)sessionStorage.setItem('abyssward.session',JSON.stringify(identity));else sessionStorage.removeItem('abyssward.session');}catch{}}
-function resetEntry(){if($('build-dialog')?.open)$('build-dialog').close();if($('disband-dialog')?.open)$('disband-dialog').close();chatOpen=false;chatSeen=null;chatRoom=null;identity=null;state=null;draft={seq:-1,skill:null,target:null};saveSession();$('entry').hidden=false;$('game').hidden=true;status('待機中');}
+function resetEntry(){if($('build-dialog')?.open)$('build-dialog').close();if($('disband-dialog')?.open)$('disband-dialog').close();chatOpen=false;chatSeen=null;chatRoom=null;identity=null;state=null;lastTurnCue=null;pendingTurnCue=null;openedDetails.clear();draft={seq:-1,skill:null,target:null};saveSession();$('entry').hidden=false;$('game').hidden=true;status('待機中');}
 async function api(action,extra={}){
  if(inFlight&&action==='state')return false;
  while(inFlight)await inFlight;
@@ -22,10 +69,8 @@ async function api(action,extra={}){
    if(!d.state)throw Error('サーバーの応答が不正です');
    if(d.token){identity={room:d.state.id,token:d.token};saveSession();}
    const updated=JSON.stringify(state)!==JSON.stringify(d.state);
-   const enteringPlayback=state?.phase!=='resolving'&&d.state.phase==='resolving';
-   if(enteringPlayback&&$('build-dialog')?.open)$('build-dialog').close();
    state=d.state;connectionFailures=0;status('接続中','ok');error();
-   if(updated||action!=='state')render();if(enteringPlayback)$('live-resolution')?.scrollIntoView?.({block:'start',behavior:'smooth'});return true;
+   if(updated||action!=='state')render();return true;
   }catch(e){connectionFailures++;status('通信再試行中','bad');error(e.message);return false;}
  })();
  inFlight=work;const ok=await work;if(inFlight===work)inFlight=null;return ok;
@@ -77,28 +122,49 @@ const me=()=>state.players.find(p=>p.id===state.me);
 const hpLabel=(hp,max)=>hp+' / '+max+' ('+Math.round(percent(hp,max))+'%)';
 const roman=n=>['','I','II','III','IV','V','VI','VII'][n]||n;
 const statNames={directResist:'直接被ダメ軽減%（装備等、上限12）',pierce:'障壁貫通%（装備等、上限25）',affixDamage:'特性持ち特効%（上限25）',paidRefund:'高消費行動E返却（上限5）',attack:'最終攻撃力',maxHp:'最大HP',maxEnergy:'最大E',defense:'防御力（固定軽減込み）',shieldBonus:'盾付与補正',focusShield:'精神集中の即時盾（上限25）',healBonus:'即時与回復%',hotBonus:'持続与回復%',crit:'会心率%',breakRaw:'崩し補正（合計・軽減前）',breakBonus:'実効崩し補正（技のみ）',speedMin:'素早さダイス下限',speedMax:'素早さダイス上限',regen:'毎ターンE回復',startEnergy:'次回戦闘開始時の予測E',startCharge:'戦闘開始奥義',damageBonus:'与ダメージ%',bossBonus:'ボス特効%',vulnerableBonus:'脆弱特効%',breakDamageBonus:'BREAK特効%',highCostBonus:'高消費攻撃補正',lifeSteal:'攻撃時回復（上限適用）',turnHeal:'毎T自己回復',afterHeal:'戦闘後自己回復',startShield:'開始時即時盾',dotGuard:'継続ダメージ軽減',xpBonus:'経験値補正%',shardBonus:'残響片補正',roleHeal:'職業別即時回復倍率%',roleHot:'職業別持続回復倍率%',hotMultiplier:'持続回復の全体補正%'};
-function statuses(u){const list=u.statuses||[];return list.length?'<details class="effect-details"><summary>'+list.map(v=>'<span class="badge '+(v.key==='break'?'warn':v.good?'good':'bad')+'">'+esc(v.name)+(v.tier?' '+roman(v.tier):'')+(v.value!==undefined?' '+v.value:'')+(v.turns?' · '+v.turns+'T':'')+'</span>').join(' ')+'</summary><div class="effect-explain">'+list.map(v=>'<div><b>'+esc(v.name)+'</b> '+esc(v.description)+(v.key==='taunt'&&v.owner?' 挑発者：'+esc(labelFor(v.owner)):'')+'</div>').join('')+'</div></details>':'<span class="subtle">状態効果なし</span>';}
-function previewHtml(k){const lines=state.skillPreviews[k]||[];return lines.map(v=>'<div class="effect-line"><span>'+esc(v.target)+'</span><b>'+esc(v.text)+'</b></div>').join('');}
+function statuses(u){const list=u.statuses||[];return list.length?'<details class="effect-details" data-detail-key="'+esc(detailKey('status',u.type?state.floor+':'+u.id:u.id))+'"><summary>'+list.map(v=>'<span class="badge '+(v.key==='break'?'warn':v.good?'good':'bad')+'">'+esc(v.name)+(v.tier?' '+roman(v.tier):'')+(v.value!==undefined?' '+v.value:'')+(v.turns?' · '+v.turns+'T':'')+'</span>').join(' ')+'</summary><div class="effect-explain">'+list.map(v=>'<div><b>'+esc(v.name)+'</b> '+esc(v.description)+(v.key==='taunt'&&v.owner?' 挑発者：'+esc(labelFor(v.owner)):'')+'</div>').join('')+'</div></details>':'<span class="subtle">状態効果なし</span>';}
+function effectGroupsHtml(lines,deltaFor=()=>[]){
+ const groups=new Map();
+ lines.forEach((v,i)=>{const target=v.target||'効果';if(!groups.has(target))groups.set(target,[]);groups.get(target).push({v,i});});
+ return [...groups].map(([target,items])=>'<div class="effect-line"><span class="effect-target">'+esc(target)+'</span><div class="effect-values">'+items.map(({v,i})=>{const delta=deltaFor(v,i);return '<span class="effect-value"><b>'+esc(v.text)+'</b>'+(delta.length?'<small class="stat-up">'+esc(delta.join(' / '))+'</small>':'')+'</span>';}).join('')+'</div></div>').join('');
+}
+function previewHtml(k){return effectGroupsHtml(state.skillPreviews[k]||[]);}
+function gearRarity(card,rarity){
+ const r=typeof rarity==='number'?RARITIES[rarity]:RARITIES.find(x=>x.id===rarity);
+ if(!r)return;card.className+=' equipment-rarity rarity-'+r.id;card.style.setProperty('--rarity',r.color);
+}
+function participation(p,s){
+ if(['combat','resolving'].includes(s.phase)){
+  if(p.hp<=0)return 'state-down';
+  return p.locked||s.phase==='resolving'?'state-done':p.plan?'state-planned':'state-waiting';
+ }
+ if(s.phase==='lobby')return p.id===s.host?'state-host':p.ready?'state-done':'state-waiting';
+ if(s.phase==='result')return 'state-neutral';
+ return p.choice?'state-done':'state-waiting';
+}
 function targetPreview(k,id){const enemy=state.enemies.find(e=>e.id===id),breakLabel=enemy?.overbroken?'追崩し（達成済）':enemy?.broken?'追崩し':'崩し';const a=state.targetPreviews?.[k]?.[id];return a?.map(v=>{if(!v.randomKind)return '現状態で予測HPダメージ '+v.normal+' / 会心 '+v.crit+'（障壁 '+v.block+'）・'+breakLabel+' '+v.break;let t='最初の1ヒットが命中した場合：HPダメージ '+v.normal+' / 会心 '+v.crit+'（障壁 '+v.block+'）・'+breakLabel+' '+v.break;if(v.soloNormal){t+=(v.randomKind==='targetHits'?' ｜指定敵への全連射：全通常 ':' ｜単体集中：全通常 ')+v.soloNormal.damage+'（'+v.soloNormal.hits+'Hit）';if(v.soloCrit)t+=' / 全会心 '+v.soloCrit.damage+'（'+v.soloCrit.hits+'Hit）';}return t;}).join(' / ')||'';}
 function randomTargetHint(info,s){const op=info?.effects?.find(o=>['randomDistinct','randomHits'].includes(o.target));if(!op)return '';const live=s.enemies.filter(e=>e.hp>0).length;return op.target==='randomDistinct'?'生存敵'+live+'体から最大'+Math.min(live,op.count)+'体を重複なしで抽選。対象指定不要。':live===1?'生存敵1体：最大'+op.count+'連撃が集中。撃破時点で終了。':'生存敵'+live+'体から各ヒットを抽選（最大'+op.count+'回・重複あり）。対象指定不要。';}
 const labelFor=(id)=>state.players.find(p=>p.id===id)?.name||state.enemies.find(e=>e.id===id)?.name||'';
 function planText(p){
  if(p.hp<=0&&['combat','resolving'].includes(state.phase))return '戦闘不能';
- if(['combat','resolving'].includes(state.phase)){if(!p.plan)return '行動未選択';return (p.locked?'✓ ':'')+SKILLS[p.plan.skill].name+(p.plan.target?' → '+labelFor(p.plan.target):'');}
+ if(['combat','resolving'].includes(state.phase)){if(!p.plan)return state.phase==='resolving'?'処理中':'選択中（未共有）';return (p.locked?'✓ 選択完了：':'選択中：')+SKILLS[p.plan.skill].name+(p.plan.target?' → '+labelFor(p.plan.target):'');}
  if(state.phase==='lobby')return p.id===state.host?'ホスト':p.ready?'✓ 準備完了':'準備中';
- if(p.choice){const opt=state.options.find(o=>o.id===p.choice);return '✓ '+(opt?.name||RELICS[p.choice]?.name||'選択済み');}
- return '選択待ち';
+ if(state.phase==='prepare')return p.choice?'✓ 準備完了':'準備中';
+ if(state.phase==='result')return '遠征終了';
+ if(p.choice){const opt=state.options.find(o=>o.id===p.choice);return '✓ 選択完了'+(opt?.name?'：'+opt.name:RELICS[p.choice]?.name?'：'+RELICS[p.choice].name:'');}
+ return '選択中';
 }
-function renderParty(){
+function renderParty(){preserveView($('party'),roomScope(),renderPartyContent);}
+function renderPartyContent(){
  const s=state;$('party').className=s.players.length>=4?'party-list dense':'party-list';$('party-count').textContent=s.players.length+' / '+(s.practice?'1':'6')+'人';
  $('party').innerHTML=s.players.map(p=>{
  const c=CLASSES[p.classId],lobby=s.phase==='lobby',hp=lobby?c.hp:p.hp,maxHp=lobby?c.hp:p.maxHp;
  const incoming=s.phase==='combat'?Object.values(s.incomingByPlayer?.[p.id]||{}).reduce((n,x)=>n+x.damage,0):0;
  const roll=s.initiative?.find(o=>o.id===p.id);
- return '<article class="party-card '+(p.id===s.me?'me ':'')+(p.hp===0?'down':'')+'" style="--class:'+c.color+'"><div class="party-top"><span class="classmark">'+c.mark+'</span><div class="party-name"><b>'+esc(p.name)+(p.id===s.me?' <span class="badge good">自分</span>':'')+'</b><div class="party-role">'+esc(c.name)+(lobby?'':' · Lv'+p.level)+'</div></div>'+(roll&&['combat','resolving'].includes(s.phase)?'<span class="roll-badge">'+roll.roll+'</span>':'')+'</div>'+
+ return '<article class="party-card '+participation(p,s)+' '+(p.id===s.me?'me ':'')+(p.hp===0?'down':'')+'" style="--class:'+c.color+'"><div class="party-top"><span class="classmark">'+c.mark+'</span><div class="party-name"><b>'+esc(p.name)+(p.id===s.me?' <span class="badge good">自分</span>':'')+'</b><div class="party-role">'+esc(c.name)+(lobby?'':' · Lv'+p.level)+'</div></div>'+(roll&&['combat','resolving'].includes(s.phase)?'<span class="roll-badge">'+roll.roll+'</span>':'')+'</div>'+
  '<div class="meter-label"><span>HP</span><strong>'+hpLabel(hp,maxHp)+'</strong></div>'+meter(hp,maxHp)+
  (!lobby?'<div class="meter-label"><span>E</span><strong>'+p.energy+'/'+p.maxEnergy+'</strong></div>'+meter(p.energy,p.maxEnergy,'energy-bar')+resourceMarkup(p)+'<div class="party-stats"><span>攻撃 '+p.attack+'</span><span>防御 '+p.fullStats.defense+'</span>'+(incoming?'<span class="harm">予測HP被害 '+incoming+'</span>':'')+(p.wounds?'<span class="harm">傷痕 '+p.wounds+'</span>':'')+'</div>'+statuses(p):'<div class="subtle">基礎攻撃 '+c.atk+'</div>')+
- '<div class="plan-summary '+(p.locked?'plan-locked':'')+'">'+esc(planText(p))+'</div>'+
+ '<div class="plan-summary '+participation(p,s)+'">'+esc(planText(p))+'</div>'+
  (!lobby?'<div class="party-growth"><span>装備 '+p.gearSummary.length+'/4</span><span>遺物 '+p.relics.length+'種 / '+p.relics.reduce((n,k)=>n+R.relicRank(p,k),0)+'Rank</span><span>奥義 '+p.charge+'/'+ULT_CHARGE+'</span></div>'+(p.id!==s.me?'':'<div class="meter-label"><span>EXP</span><strong>'+p.xp+' / '+p.xpNeed+'</strong></div>'+meter(p.xp,p.xpNeed,'xp')+'<button id="my-build" class="ghost mini-build">装備・成長'+(p.talentPoints?'　才能 '+p.talentPoints:'')+'</button>'):'')+'</article>';
  }).join('');const btn=$('my-build');if(btn)btn.onclick=()=>{renderBuild();$('build-dialog').showModal();};
 }
@@ -132,16 +198,15 @@ function renderLobby(){
   card.innerHTML='<span class="classmark">'+c.mark+'</span><div class="role">'+esc(c.role)+'</div><h3>'+esc(c.name)+'</h3><p>'+esc(c.description)+'</p><div class="subtle">HP '+c.hp+'　攻撃 '+c.atk+'</div><div class="mini-skills">'+c.skills.map(k=>esc(SKILLS[k].name)).join(' / ')+'</div><div class="subtle">'+esc(c.passive)+'</div>'+(c.resource?'<div class="resource-info">'+esc(c.resource.name)+'：'+esc(c.resource.description)+'</div>':'')+'<div class="ultimate-preview">固有奥義：'+esc(SKILLS[c.ultimate].name)+'</div>';
   makeButton(card,p.classId===id?'選択中':'この職業を選ぶ',()=>api('class',{classId:id}),{disabled:p.classId===id,cls:p.classId===id?'primary':''});grid.append(card);
  }
- stage.append(grid);
  const foot=document.createElement('div');foot.className='stage-footer';
  if(s.me===s.host){
   const settings=document.createElement('div');settings.className='lobby-settings';settings.innerHTML='<h3 class="section-small">遠征設定</h3><div class="settings-grid"><label>モード<select id="mode"><option value="short">短編 12階層</option><option value="story">長編 36階層</option><option value="endless">無窮（エンドレス）</option></select></label><label>難易度<select id="difficulty"><option value="abyss">深淵 — 標準高難易度</option><option value="nightmare">絶境 — さらに苛烈</option></select></label><label>行動時間<select id="seconds"><option value="30">30秒</option><option value="45">45秒</option><option value="60">60秒</option><option value="90">90秒</option><option value="120">120秒</option><option value="180">180秒</option><option value="300">300秒</option><option value="600">600秒</option></select></label><label>ビルド準備時間<select id="prepSeconds"><option value="60">1分</option><option value="120">2分</option><option value="180">3分</option><option value="300">5分</option><option value="600">10分</option><option value="900">15分</option></select></label><label>行動処理の間隔<select id="stepSeconds"><option value="2">2秒（速め）</option><option value="3">3秒（標準）</option><option value="4">4秒（ゆっくり）</option><option value="5">5秒（詳細確認）</option></select></label></div>';stage.append(settings);
   $('difficulty').value=config.difficulty;$('seconds').value=config.seconds;$('mode').value=config.mode;$('prepSeconds').value=config.prepSeconds;$('prepSeconds').onchange=()=>config.prepSeconds=$('prepSeconds').value;$('stepSeconds').value=config.stepSeconds;$('stepSeconds').onchange=()=>config.stepSeconds=$('stepSeconds').value;
   $('mode').onchange=()=>config.mode=$('mode').value;$('difficulty').onchange=()=>config.difficulty=$('difficulty').value;$('seconds').onchange=()=>config.seconds=$('seconds').value;
   const ready=(s.practice||s.players.length>=2)&&s.players.every(x=>x.id===s.host||x.ready);
-  makeButton(foot,ready?'遠征開始':'仲間の準備を待つ',()=>api('start',{difficulty:config.difficulty,mode:config.mode,seconds:+config.seconds,prepSeconds:+config.prepSeconds}),{cls:'primary',disabled:!ready});
+  makeButton(foot,ready?'遠征開始':'仲間の準備を待つ',()=>api('start',{difficulty:config.difficulty,mode:config.mode,seconds:+config.seconds,prepSeconds:+config.prepSeconds,stepSeconds:+config.stepSeconds}),{cls:'primary',disabled:!ready});
  }else makeButton(foot,p.ready?'準備を解除':'準備完了',()=>api('ready'),{cls:'primary'});
- makeButton(foot,'退出',()=>api('leave'),{cls:'ghost'});stage.append(foot);
+ makeButton(foot,'退出',()=>api('leave'),{cls:'ghost'});stage.append(foot);stage.append(grid);
 }
 function intentMarkup(e,action=null){
  if(e.hp<=0)return '<div class="intent barrier"><strong>撃破済み</strong>行動しない</div>';if(action?.done)return '<div class="intent barrier"><strong>処理済み：'+esc(action.intent.label)+'</strong></div>';if(action)e={...e,...action};
@@ -157,31 +222,41 @@ function intentMarkup(e,action=null){
 }
 function orderMarkup(s){
  const ordered=s.phase==='combat'?[...s.initiative].map(i=>({...i,priority:i.enemy?(i.priority||0):SKILLS[s.players.find(p=>p.id===i.id)?.plan?.skill]?.priority||0})).sort((a,b)=>b.priority-a.priority||b.roll-a.roll):s.initiative;
- return '<section class="initiative"><h3>行動順 <span>'+(s.phase==='resolving'?'処理順':'最速 → 通常 → 最遅')+' · '+ordered.length+'行動</span></h3><div class="order-list">'+ordered.map((i,index)=>{
+ return '<section class="initiative"><h3>行動順 <span>'+(s.phase==='resolving'?'処理順':'最速 → 通常 → 最遅')+' · '+ordered.length+'行動</span></h3><div class="order-list" data-scroll-key="order">'+ordered.map((i,index)=>{
  const active=s.resolution?.active?.actionId?(s.resolution.active.actionId===(i.actionId||i.id+':'+(i.actionIndex||0))):s.resolution?.active?.id===i.id,done=s.resolution&&index<s.resolution.index&&!active;
  return '<div class="order-item '+(i.enemy?'enemy-order':'ally-order')+(active?' current-action':'')+(done?' action-done':'')+'" title="'+esc(i.name)+' / 出目 '+i.roll+'"><span class="order-position">'+(done?'✓':index+1)+'</span><div class="order-main"><small>'+(i.enemy?'敵':'味方')+(i.priority?' · '+priorityText(i.priority):'')+(active?' · 行動中':'')+'</small><b>'+esc(i.name)+(i.enemy?' #'+((i.actionIndex||0)+1):'')+'</b>'+(i.skill?'<small>'+esc(i.skill)+'</small>':'')+'</div><div class="order-roll"><strong>'+i.roll+'</strong><small>'+i.min+'〜'+i.max+'</small></div></div>';
  }).join('')+'</div></section>';
 }
-function planOverview(s){return '<div class="plan-overview"><h3>味方の行動予定</h3><div class="plan-grid">'+s.players.map(p=>'<div class="team-plan '+(p.locked?'locked':'')+'"><b>'+esc(p.name)+'</b><strong>'+esc(planText(p))+'</strong><small>'+(p.plan?'E '+SKILLS[p.plan.skill].cost:'未共有')+'</small></div>').join('')+'</div></div>';}
+function planOverview(s){return '<details class="plan-overview" data-detail-key="'+esc(detailKey('plans','party'))+'"><summary>味方の行動予定（'+s.players.filter(p=>p.hp>0&&p.locked).length+'/'+s.players.filter(p=>p.hp>0).length+' 確定）</summary><div class="plan-grid">'+s.players.map(p=>'<div class="team-plan '+participation(p,s)+'"><b>'+esc(p.name)+'</b><strong>'+esc(planText(p))+'</strong><small>'+(p.plan?'E '+SKILLS[p.plan.skill].cost:'未共有')+'</small></div>').join('')+'</div></details>';}
 
-function renderCombat(){
+function renderCombat(){preserveView($('stage'),roomScope()+':'+state.phase+':'+state.seq,renderCombatContent);}
+function renderCombatContent(){
  const s=state,p=me(),stage=$('stage');
  if(draft.seq!==s.seq){draft={seq:s.seq,skill:p.plan?.skill||null,target:p.plan?.target||null};}
- stage.innerHTML=stageHead(s.node.name,s.phase==='resolving'?'全員の行動を順番に処理しています。':'敵の各行動の予兆とダイスを確認。最速 → 通常 → 最遅の順で処理。','TURN '+s.turn)+(s.phase==='resolving'?'':orderMarkup(s)+planOverview(s));
- if(s.phase==='resolving'){const x=s.resolution,live=document.createElement('section');live.className='resolution-panel';live.id='live-resolution';live.innerHTML='<div class="resolve-header"><span>行動処理 '+(x?.index||0)+' / '+(x?.total||0)+'</span><small id="resolution-clock">次の処理まで '+s.stepSeconds+' 秒</small><b>'+esc(x?.active?.name||'作戦確定')+'</b><h2>'+esc(x?.active?.skill||'行動開始を待機')+'</h2></div><div class="resolve-effects">'+(x?.lines?.length?x.lines.map(l=>'<div class="resolve-effect '+esc(l.kind)+'">'+esc(l.text)+'</div>').join(''):'<p class="subtle">次の行動までお待ちください。</p>')+'</div>';stage.append(live);const order=document.createElement('div');order.innerHTML=orderMarkup(s)+planOverview(s);stage.append(order);}
+ stage.innerHTML=stageHead(s.node.name,s.phase==='resolving'?'全員の行動を順番に処理しています。':'敵の各行動の予兆とダイスを確認。最速 → 通常 → 最遅の順で処理。','TURN '+s.turn);
+ const body=document.createElement('div');body.className='combat-layout'+(s.phase==='resolving'?' playback-layout':'');
+ const tactics=document.createElement('div');tactics.className='combat-tactics';tactics.setAttribute?.('data-scroll-key','tactics');
+ const actionsPane=document.createElement('div');actionsPane.className='combat-actions';
+ const skillsPane=document.createElement('div');skillsPane.className='combat-skills';skillsPane.setAttribute?.('data-scroll-key','skills');
+ const order=document.createElement('div');order.innerHTML=orderMarkup(s)+planOverview(s);tactics.append(order);
+ body.append(tactics);body.append(actionsPane);stage.append(body);
+ if(s.phase==='resolving'){const x=s.resolution,live=document.createElement('section');live.className='resolution-panel';live.id='live-resolution';live.innerHTML='<div class="resolve-header"><span>行動処理 '+(x?.index||0)+' / '+(x?.total||0)+'</span><small id="resolution-clock">次の処理まで '+s.stepSeconds+' 秒</small><b>'+esc(x?.active?.name||'作戦確定')+'</b><h2>'+esc(x?.active?.skill||'行動開始を待機')+'</h2></div><div class="resolve-effects">'+(x?.lines?.length?x.lines.map(l=>'<div class="resolve-effect '+esc(l.kind)+'">'+esc(l.text)+'</div>').join(''):'<p class="subtle">次の行動までお待ちください。</p>')+'</div>';actionsPane.append(live);}
  const grid=document.createElement('div');grid.className='enemy-grid'+(s.enemies.length>=4?' crowded':'');
  for(const e of s.enemies){const card=document.createElement('article');card.className='enemy-card '+(e.boss?'boss ':'')+(e.hp===0?'dead ':'')+(draft.target===e.id?'targeted':'');
   card.innerHTML='<div class="enemy-top"><span class="enemy-mark">'+ENEMIES[e.type].mark+'</span><div><h3>'+esc(e.name)+'</h3><small>'+esc((e.boss?'封印ボス・形態 '+e.phase:e.elite?'精鋭':'魔物')+' · '+(e.actions?.length||1)+'回行動')+'</small></div></div>'+
   '<div class="meter-label"><span>HP</span><strong>'+hpLabel(e.hp,e.maxHp)+'</strong></div>'+meter(e.hp,e.maxHp,'enemy-hp')+'<div class="meter-label"><span title="満タンでBREAK。体勢耐性はBREAKに必要な量。">体勢崩し / 耐性</span><strong>'+e.poise+' / '+e.maxPoise+'</strong></div>'+meter(e.poise,e.maxPoise,'poise')+(e.broken?'<div class="meter-label overbreak"><span>OVERBREAK'+(e.overbroken?' 達成':'')+'</span><strong>'+(e.overbreak||0)+' / '+e.overbreakTarget+'</strong></div>'+meter(e.overbreak||0,e.overbreakTarget,'poise overbreak-bar')+'<small class="subtle">達成：被ダメ+40%・味方全員E+5（1回）</small>':'')+
-  '<div class="status-row">'+statuses(e)+'</div>'+(e.affixDetails||[]).map(a=>'<details class="affix"><summary>'+esc(a.name)+' '+roman(a.tier)+'</summary><p>'+esc(a.description)+'</p></details>').join('')+(e.actions?.length?e.actions.map(a=>'<div class="intent-action"><div class="intent-action-head"><b>行動 '+(a.actionIndex+1)+'</b><span>'+esc(priorityText(a.intent.priority)||'通常')+' / ダイス '+(s.initiative.find(i=>i.actionId===a.actionId)?.roll??'—')+'</span></div>'+intentMarkup(e,a)+'</div>').join(''):intentMarkup(e));grid.append(card);
+  '<div class="status-row">'+statuses(e)+'</div>'+(e.affixDetails||[]).map(a=>'<details class="affix" data-detail-key="'+esc(detailKey('affix',state.floor+':'+e.id+':'+a.id))+'"><summary>'+esc(a.name)+' '+roman(a.tier)+'</summary><p>'+esc(a.description)+'</p></details>').join('')+(e.actions?.length?e.actions.map(a=>'<div class="intent-action"><div class="intent-action-head"><b>行動 '+(a.actionIndex+1)+'</b><span>'+esc(priorityText(a.intent.priority)||'通常')+' / ダイス '+(s.initiative.find(i=>i.actionId===a.actionId)?.roll??'—')+'</span></div>'+intentMarkup(e,a)+'</div>').join(''):intentMarkup(e));grid.append(card);
  }
- stage.append(grid);
+ tactics.append(grid);
  if(s.phase==='resolving')return;
- const summary=document.createElement('div');summary.className='battle-summary';summary.innerHTML='<span>確定 '+s.players.filter(x=>x.hp>0&&x.locked).length+' / '+s.players.filter(x=>x.hp>0).length+'人</span><span>攻撃 '+p.attack+'</span><span>エネルギー '+p.energy+'/'+p.maxEnergy+'</span><span class="badge rare">奥義 '+p.charge+'/'+ULT_CHARGE+'</span>'+(s.turn>=(s.node.kind==='boss'?18:13)?'<span class="badge bad">狂化中</span>':'');stage.append(summary);if(p.resource){const res=document.createElement('div');res.className='battle-resource';res.innerHTML=resourceMarkup(p)+'<small>'+esc(p.resource.description)+'</small>';stage.append(res);}
- if(p.hp<=0){const box=document.createElement('div');box.className='down-notice';box.textContent='戦闘不能。仲間の蘇生を待つか、戦闘勝利後に復帰します。作戦会議には参加できます。';stage.append(box);return;}
- if(Object.keys(R.CONTROL).some(k=>p.effects?.[k])){const notice=document.createElement('div');notice.className='down-notice';notice.textContent=Object.keys(R.CONTROL).filter(k=>p.effects?.[k]).map(k=>R.CONTROL[k]).join('・')+'：次の行動が制限されます。気絶中は防御を選んで確定（行動自体は失敗）。浄化で解除可能。';stage.append(notice);}
- for(const [title,keys] of [['基本技（固定）',p.availableSkills.filter(k=>COMMON.includes(k))],['職業・習得技（最大5枠）',p.availableSkills.filter(k=>!R.fixed(k))],['固有奥義（別枠）',p.availableSkills.filter(k=>SKILLS[k].ultimate)]]){
- const common=document.createElement('h3');common.className='section-small';common.textContent=title;stage.append(common);
+ const summary=document.createElement('div');summary.className='battle-summary';summary.innerHTML='<span>確定 '+s.players.filter(x=>x.hp>0&&x.locked).length+' / '+s.players.filter(x=>x.hp>0).length+'人</span><span>攻撃 '+p.attack+'</span><span>エネルギー '+p.energy+'/'+p.maxEnergy+'</span><span class="badge rare">奥義 '+p.charge+'/'+ULT_CHARGE+'</span>'+(s.turn>=(s.node.kind==='boss'?18:13)?'<span class="badge bad">狂化中</span>':'');actionsPane.append(summary);actionsPane.append(skillsPane);if(p.resource){const res=document.createElement('div');res.className='battle-resource';res.innerHTML=resourceMarkup(p)+'<small>'+esc(p.resource.description)+'</small>';skillsPane.append(res);}
+ if(p.hp<=0){const box=document.createElement('div');box.className='down-notice';box.textContent='戦闘不能。仲間の蘇生を待つか、戦闘勝利後に復帰します。作戦会議には参加できます。';skillsPane.append(box);return;}
+ if(Object.keys(R.CONTROL).some(k=>p.effects?.[k])){const notice=document.createElement('div');notice.className='down-notice';notice.textContent=Object.keys(R.CONTROL).filter(k=>p.effects?.[k]).map(k=>R.CONTROL[k]).join('・')+'：次の行動が制限されます。気絶中は防御を選んで確定（行動自体は失敗）。浄化で解除可能。';skillsPane.append(notice);}
+ const jumps=document.createElement('div');jumps.className='combat-skill-jumps';actionsPane.insertBefore?.(jumps,skillsPane);
+ for(const [short,title,keys] of [['職業技','職業・習得技（最大5枠）',p.availableSkills.filter(k=>!R.fixed(k))],['基本技','基本技（固定）',p.availableSkills.filter(k=>COMMON.includes(k))],['奥義','固有奥義（別枠）',p.availableSkills.filter(k=>SKILLS[k].ultimate)]]){
+ const group=document.createElement('section');group.className='combat-skill-group';skillsPane.append(group);
+ makeButton(jumps,short+' '+keys.length,()=>{skillsPane.scrollTop=group.offsetTop;},{cls:'ghost'});
+ const common=document.createElement('h3');common.className='section-small';common.textContent=title;group.append(common);
  const skills=document.createElement('div');skills.className='skill-grid';
  if(!keys.length){const n=document.createElement('p');n.className='subtle';n.textContent=title.startsWith('固有')?'Lv4で固有奥義が解放されます。':'装着したスキルはありません。';skills.append(n);}
  for(const k of keys){
@@ -189,20 +264,21 @@ function renderCombat(){
   btn.type='button';btn.className='skill'+(info.ultimate?' ultimate-skill':'')+(draft.skill===k?' selected':'');btn.disabled=disabled;btn.title=R.skillBlock(p,k)||(!hasSkillResource(p,info)?(R.resourceForSkill(info)?.name||'専用資源')+'不足':'');btn.innerHTML='<span class="skill-top"><strong>'+esc(info.name)+(p.skillRanks[k]?' Lv'+p.skillRanks[k]:'')+'</strong><span class="skill-cost">E '+info.cost+resourceCostText(info)+'</span></span><small>'+esc(info.tag)+(info.priority?' · '+priorityText(info.priority):'')+' · '+skillTypes(info)+'</small>'+previewHtml(k)+(info.ultimate?(p.level<4?'<span class="cooldown">Lv4で解放</span>':'<span class="ultimate-preview">奥義 '+p.charge+'/'+ULT_CHARGE+'</span>'):'')+(p.cooldowns[k]?'<span class="cooldown">再使用まで '+p.cooldowns[k]+'T</span>':info.cd?'<span class="subtle">CD '+info.cd+'T</span>':'');
   btn.onclick=()=>{draft.skill=k;const targets=targetList(info);draft.target=targets.length===1?targets[0].id:null;renderCombat();};skills.append(btn);
  }
- stage.append(skills);}
+ group.append(skills);}
+ const controlsPane=document.createElement('div');controlsPane.className='combat-controls';actionsPane.append(controlsPane);
  const info=draft.skill?SKILLS[draft.skill]:null;
  const validTargets=info?targetList(info):[];
  if(info&&validTargets.length){
   const targetPanel=document.createElement('div');targetPanel.className='target-panel';targetPanel.innerHTML='<h3>対象を選ぶ</h3>';
-  const list=document.createElement('div');list.className='targets';for(const t of validTargets)makeButton(list,t.name+' '+('maxHp'in t?'('+hpLabel(t.hp,t.maxHp)+')':'')+(info.target==='enemy'?' · '+targetPreview(draft.skill,t.id):''),()=>{draft.target=t.id;renderCombat();},{cls:'target-btn'+(draft.target===t.id?' selected':''),disabled:p.locked});
-  targetPanel.append(list);stage.append(targetPanel);
+  const list=document.createElement('div');list.className='targets';list.setAttribute?.('data-scroll-key','targets');for(const t of validTargets)makeButton(list,t.name+' '+('maxHp'in t?'('+hpLabel(t.hp,t.maxHp)+')':'')+(info.target==='enemy'?' · '+targetPreview(draft.skill,t.id):''),()=>{draft.target=t.id;renderCombat();},{cls:'target-btn'+(draft.target===t.id?' selected':''),disabled:p.locked});
+  targetPanel.append(list);controlsPane.append(targetPanel);
  }
  const planBox=document.createElement('div');planBox.className='plan-panel'+(p.locked?' locked':'');
  const targetRequired=info&&['enemy','ally','down'].includes(info.target);
  const valid=!!info&&!R.skillBlock(p,draft.skill)&&p.availableSkills.includes(draft.skill)&&(!info.ultimate||p.charge>=ULT_CHARGE)&&(!targetRequired||validTargets.some(t=>t.id===draft.target))&&(p.energy>=info.cost)&&hasSkillResource(p,info)&&!(p.cooldowns[draft.skill]>0);
  const matches=!!p.plan&&p.plan.skill===draft.skill&&(p.plan.target||null)===(draft.target||null);
  planBox.innerHTML='<h3>'+esc(p.locked?'✓ 行動確定済み':info?info.name:'行動を選択してください')+(draft.target?' → '+esc(labelFor(draft.target)):'')+'</h3>'+
- (draft.skill?'<div class="selected-preview">'+previewHtml(draft.skill)+(draft.target?'<p>'+esc(targetPreview(draft.skill,draft.target))+'</p>':['allEnemies','randomDistinct','randomHits'].includes(info?.target)?((randomTargetHint(info,s)?'<p class="random-target-hint">'+esc(randomTargetHint(info,s))+' 予測は現在の状態を基準にしており、以降のヒットや味方の行動で変動します。</p>':'')+s.enemies.filter(e=>e.hp>0).map(e=>'<p>'+esc(e.name)+'：'+esc(targetPreview(draft.skill,e.id))+'</p>').join('')):'')+'</div>':'')+'<p>'+esc(p.locked?'ほかの仲間を待機中。全員の確定前なら解除可能。':p.plan?(matches?'予定は味方に共有済み。':'共有中：'+SKILLS[p.plan.skill].name+(p.plan.target?' → '+labelFor(p.plan.target):'')+'（選択中の内容は未共有）'):'予定を共有すると、仲間があなたの選んだ行動を確認できます。')+'</p>';
+ (draft.skill?'<div class="selected-preview" data-scroll-key="selected-preview">'+previewHtml(draft.skill)+(draft.target?'<p>'+esc(targetPreview(draft.skill,draft.target))+'</p>':['allEnemies','randomDistinct','randomHits'].includes(info?.target)?((randomTargetHint(info,s)?'<p class="random-target-hint">'+esc(randomTargetHint(info,s))+' 予測は現在の状態を基準にしており、以降のヒットや味方の行動で変動します。</p>':'')+s.enemies.filter(e=>e.hp>0).map(e=>'<p>'+esc(e.name)+'：'+esc(targetPreview(draft.skill,e.id))+'</p>').join('')):'')+'</div>':'')+'<p>'+esc(p.locked?'ほかの仲間を待機中。全員の確定前なら解除可能。':p.plan?(matches?'予定は味方に共有済み。':'共有中：'+SKILLS[p.plan.skill].name+(p.plan.target?' → '+labelFor(p.plan.target):'')+'（選択中の内容は未共有）'):'予定を共有すると、仲間があなたの選んだ行動を確認できます。')+'</p>';
  const actions=document.createElement('div');actions.className='plan-actions';
  if(p.locked)makeButton(actions,'確定を解除',()=>api('lock',{seq:s.seq,value:false}),{cls:'ghost'});
  else{
@@ -213,7 +289,7 @@ function renderCombat(){
    if(state?.seq===seq)await api('lock',{seq,value:true});
   },{cls:'primary',disabled:!valid});
  }
- planBox.append(actions);stage.append(planBox);
+ planBox.append(actions);controlsPane.append(planBox);
 }
 function targetList(info){
  if(info.target==='enemy')return state.enemies.filter(e=>e.hp>0);
@@ -227,16 +303,17 @@ function renderChoices(){
  const title=s.phase==='prepare'?'次の階層への準備':s.phase==='route'?'次の部屋を選ぶ':s.phase==='reward'?'戦闘報酬を選ぶ':s.phase==='checkpoint'?'無窮遠征の決断':s.node?.name||phaseNames[s.phase];
  stage.innerHTML=stageHead(title,desc[s.phase],s.players.filter(x=>x.choice).length+'/'+s.players.length+' 選択');
  if(s.phase==='prepare'){
- const panel=document.createElement('div');panel.className='prep-panel';panel.innerHTML='<h2>装備・才能・スキルを調整</h2><p>戦闘に入る前にスキル5枠を確認しよう。残響片 '+p.shards+' / 鍛晶 '+p.ore+' / 技晶 '+p.insight+'、未使用才能 '+p.talentPoints+'。</p><div class="plan-grid">'+s.players.map(q=>'<div class="team-plan"><b>'+esc(q.name)+'</b><strong>'+(q.choice?'準備完了':'調整中')+'</strong></div>').join('')+'</div>';
+ const panel=document.createElement('div');panel.className='prep-panel';panel.innerHTML='<h2>装備・才能・スキルを調整</h2><p>戦闘に入る前にスキル5枠を確認しよう。残響片 '+p.shards+' / 鍛晶 '+p.ore+' / 技晶 '+p.insight+'、未使用才能 '+p.talentPoints+'。</p><div class="plan-grid">'+s.players.map(q=>'<div class="team-plan '+participation(q,s)+'"><b>'+esc(q.name)+'</b><strong>'+(q.choice?'✓ 準備完了':'準備中')+'</strong></div>').join('')+'</div>';
  if(p.choice)makeButton(panel,'準備完了を解除',()=>api('choose',{seq:s.seq,choice:'unready'}),{cls:'ghost'});makeButton(panel,'装備・成長を開く',()=>{renderBuild();$('build-dialog').showModal();},{cls:'primary'});stage.append(panel);
  }
  const grid=document.createElement('div');grid.className='choice-grid';
  for(const opt of s.options){
   const card=document.createElement('article');card.className='choice-card '+(p.choice===opt.id?'selected ':'')+(opt.rarity&&opt.rarity!=='common'?'rare-choice ':'')+(opt.kind==='boss'?'boss-choice':'');
+  if(opt.gear)gearRarity(card,opt.gear.rarity??opt.rarity);
   const badges=(opt.kind?'<span class="badge '+(opt.kind==='elite'||opt.kind==='boss'?'warn':'')+'">'+esc(kindNames[opt.kind])+'</span>':'')+(opt.rarity?'<span class="badge rare">'+esc(RARITIES.find(r=>r.id===opt.rarity)?.name||opt.rarity)+(opt.category==='gear'?'装備':'遺物')+'</span>':opt.category==='skill'?'<span class="badge good">スキル</span>':opt.category==='gear'?'<span class="badge warn">装備</span>':'');
   const votes=['route','checkpoint'].includes(s.phase)?s.players.filter(x=>x.choice===opt.id):[];
   const comparison=opt.gear?(opt.gear.slot==='accessory'?['accessory1','accessory2']:[opt.gear.slot]).map(slot=>{const old=p.inventory.find(i=>i.id===p.equipment[slot]);if(!old)return '<div class="compare">'+esc(slotName(slot))+'：未装備</div>';const keys=[...new Set([...Object.keys(opt.gear.stats),...Object.keys(old.effective)])],delta=keys.map(k=>[STAT_LABELS[k]||k,(opt.gear.stats[k]||0)-(old.effective[k]||0)]).filter(([,n])=>n!==0);return '<div class="compare">'+esc(slotName(slot))+'比 '+(delta.length?delta.map(([k,n])=>'<span class="'+(n>0?'stat-up':'stat-down')+'">'+esc(k)+' '+(n>0?'+':'')+n+'</span>').join(' / '):'差なし')+'</div>';}).join(''):'';
-  card.innerHTML=badges+(opt.gear?'<span class="badge slot-badge">'+esc(slotName(opt.gear.slot))+' · T'+opt.gear.tier+'</span>':'')+'<h3>'+esc(opt.name)+'</h3><p>'+esc(opt.description)+'</p>'+(opt.preview?opt.preview.map(v=>'<div class="effect-line"><span>'+esc(v.target)+'</span><b>'+esc(v.text)+'</b></div>').join(''):'')+
+  card.innerHTML=badges+(opt.gear?'<span class="badge slot-badge">'+esc(slotName(opt.gear.slot))+' · T'+opt.gear.tier+'</span>':'')+'<h3>'+esc(opt.name)+'</h3><p>'+esc(opt.description)+'</p>'+(opt.preview?effectGroupsHtml(opt.preview):'')+
    comparison+(opt.types?.length?'<div class="type-list">'+opt.types.map(k=>esc(ENEMIES[k].name)).join(' / ')+'</div>':'')+
    (opt.energyCost!==undefined?'<p class="cost">習得・強化費：無料 ／ 使用E '+opt.energyCost+(opt.resourceCost?' ／ '+esc(opt.resourceName)+' '+opt.resourceCost:'')+' ／ CD '+opt.cd+'T'+(opt.priority?' ／ '+priorityText(opt.priority):'')+'</p>':'')+(opt.cost?'<span class="cost">残響片 '+opt.cost+'</span>':'')+(opt.oreCost?'<span class="cost">鍛晶 '+opt.oreCost+'</span>':'')+(opt.insightCost?'<span class="cost">技晶 '+opt.insightCost+'</span>':'')+(votes.length?'<span class="votes">✓ '+votes.map(x=>esc(x.name)).join('、')+'</span>':'');
   const disabled=(s.phase==='merchant'&&!!p.choice)||(opt.cost&&p.shards<opt.cost)||(opt.oreCost&&p.ore<opt.oreCost)||(opt.insightCost&&p.insight<opt.insightCost)||(opt.requiresRefinable&&!p.inventory.some(i=>Object.values(p.equipment).includes(i.id)&&i.refine<10))||(['kindle','trade','light'].includes(opt.id)&&s.embers>=s.emberMax)||(opt.id==='trade'&&p.shards<2)||(opt.id.startsWith('buy:')&&p.inventory.length>=MAX_BAG)||(opt.id==='refine'&&!p.inventory.some(i=>Object.values(p.equipment).includes(i.id)&&i.refine<10));
@@ -253,10 +330,10 @@ function renderResult(){
  if(s.me===s.host)makeButton(actions,'同じ遠征隊で再挑戦',()=>api('rematch'),{cls:'primary'});else actions.innerHTML='<p class="subtle">ホストの再挑戦を待機できます。</p>';
  makeButton(actions,'退出',()=>api('leave'),{cls:'ghost'});stage.append(actions);
 }
-function renderBuild(){
+function renderBuild(){if(state)preserveView($('build-dialog'),roomScope()+':'+buildTab+':'+gearFilter+':'+skillFilter,renderBuildContent);}
+function renderBuildContent(){
  if(!state)return;
  const p=me(),s=state,root=$('build-content'),tabs=$('build-tabs'),editable=['prepare','route','reward','camp','forge','cache','event','merchant','academy','checkpoint'].includes(s.phase);
- const savedScroll=$('build-dialog').scrollTop;
  tabs.innerHTML='';
  for(const [id,label] of [['stats','全ステータス'],['gear','装備'],['talent','才能'],['skills','スキル'],['relic','遺物'],['supply','補給']])makeButton(tabs,label+(id==='stats'||id==='supply'?'':id==='gear'?' '+p.inventory.length+'/'+MAX_BAG:id==='talent'?' '+p.talentPoints:id==='skills'?' '+p.loadout.length+'/'+MAX_LOADOUT:' '+p.relics.length),()=>{buildTab=id;renderBuild();},{cls:buildTab===id?'primary':''});
  root.innerHTML='<div id="build-error" class="error" hidden></div><div class="build-overview"><b>'+esc(p.name)+' — '+esc(CLASSES[p.classId].name)+' Lv'+p.level+'</b><span class="wallet-chip">残響片 '+p.shards+'</span><span class="wallet-chip ore-chip">鍛晶 '+p.ore+'</span><span class="wallet-chip insight-chip">技晶 '+p.insight+'</span><span>才能 '+p.talentPoints+'</span><span>HP '+p.hp+'/'+p.maxHp+' · 攻撃 '+p.attack+' · E '+p.maxEnergy+'</span></div><p class="subtle">装備・才能・固有補正：'+esc(statText(p.mods)||'なし')+'</p>'+
@@ -269,7 +346,7 @@ function renderBuild(){
  }else if(buildTab==='gear'){
   const top=document.createElement('div');top.className='equipment-slots';
   for(const slot of ['weapon','armor','accessory1','accessory2']){
-   const item=p.inventory.find(i=>i.id===p.equipment[slot]),card=document.createElement('div');card.className='equipment-slot';
+   const item=p.inventory.find(i=>i.id===p.equipment[slot]),card=document.createElement('div');card.className='equipment-slot';if(item)gearRarity(card,item.rarity);
    card.innerHTML='<span class="subtle">'+slotName(slot)+'</span><strong style="color:'+(item?RARITIES[item.rarity].color:'#8ea0b7')+'">'+esc(item?.name||'未装備')+'</strong>'+(item?'<small>'+esc(gearStats(item))+'</small>':'');
    if(item)makeButton(card,'外す',()=>act('unequip',{slot}),{disabled:!editable,cls:'ghost'});top.append(card);
   }root.append(top);
@@ -279,8 +356,8 @@ function renderBuild(){
   const list=document.createElement('div');list.className='gear-list';
   for(const item of p.inventory.filter(i=>i.slot===gearFilter).sort((a,b)=>b.rarity-a.rarity||b.tier-a.tier||b.refine-a.refine)){
    const slots=item.slot==='accessory'?['accessory1','accessory2']:[item.slot],equipped=Object.values(p.equipment).includes(item.id),card=document.createElement('article');card.className='gear-card'+(equipped?' equipped':'');
-   card.style.setProperty('--rarity',RARITIES[item.rarity].color);
-   card.innerHTML='<div class="gear-heading"><strong>'+esc(item.name)+'</strong><span class="badge">'+esc(slotName(item.slot))+' · T'+item.tier+'</span></div><p>'+esc(gearStats(item))+'</p><div class="subtle">'+(item.affixes.length?'追加効果：'+esc(item.affixes.join(' / '))+' · ':'')+'精錬 '+item.refine+'/10'+(item.refinePaid?' · 返却鍛晶 '+item.refinePaid:'')+(equipped?' · 装備中':'')+'</div>';
+   gearRarity(card,item.rarity);
+   card.innerHTML='<div class="gear-heading"><strong>'+esc(item.name)+'</strong><span class="badge">'+esc(RARITIES[item.rarity].name)+' · '+esc(slotName(item.slot))+' · T'+item.tier+'</span></div><p>'+esc(gearStats(item))+'</p><div class="subtle">'+(item.affixes.length?'追加効果：'+esc(item.affixes.join(' / '))+' · ':'')+'精錬 '+item.refine+'/10'+(item.refinePaid?' · 返却鍛晶 '+item.refinePaid:'')+(equipped?' · 装備中':'')+'</div>';
    const controls=document.createElement('div');controls.className='gear-actions';
    for(const slot of slots){
     const old=p.inventory.find(i=>i.id===p.equipment[slot]);const label=p.equipment[slot]===item.id?'装備中':slotName(slot)+'に装備';
@@ -312,7 +389,7 @@ function renderBuild(){
    if(!R.fixed(k))makeButton(controls,p.loadout.includes(k)?'スキル枠から外す':'スキル枠に装着',()=>act('loadout',{key:k}),{cls:p.loadout.includes(k)?'ghost':'primary',disabled:!editable||locked||(!p.loadout.includes(k)&&p.loadout.length>=MAX_LOADOUT)});
    else{const fixed=document.createElement('span');fixed.className='badge good';fixed.textContent=sk.ultimate?'奥義固定枠':'基本固定枠';controls.append(fixed);}
    if(!COMMON.includes(k)){
-    const next=s.nextPreviews?.[k];if(next&&rank(k)<SKILL_RANK_MAX){const preview=document.createElement('details');preview.className='rank-preview';preview.innerHTML='<summary>次のランク R'+(rank(k)+1)+' のプレビュー</summary>'+next.map((v,i)=>{const old=s.skillPreviews[k]?.[i]?.metrics||{};const delta=Object.entries(v.metrics||{}).filter(([key,n])=>Number.isFinite(n)&&Number.isFinite(old[key])&&n>old[key]).map(([key,n])=>({damage:'ダメージ',crit:'会心',break:'崩し',shield:'盾',heal:'回復',hot:'持続回復',duration:'持続T',tier:'Tier',energy:'E',intercept:'肩代わり%',cooldown:'CD短縮',strip:'障壁解除',directResist:'直接軽減%',bonus:'与ダメ%',pierce:'貫通%',ammo:'弾薬',echo:'反響'}[key]||key)+' +'+(n-old[key]));return '<div class="effect-line"><span>'+esc(v.target)+'</span><b>'+esc(v.text)+'</b></div>'+(delta.length?'<div class="stat-up">'+esc(delta.join(' / '))+'</div>':'');}).join('')+(Object.hasOwn(s.skillMilestones||{},k)?'<p class="rank-milestone">'+(s.skillMilestones[k]?'次の実効果増加は R'+s.skillMilestones[k].rank+'（ここから計 '+s.skillMilestones[k].cost+'技晶）':'最大ランクまで効果値の変化なし')+'</p>':'');card.append(preview);}
+    const next=s.nextPreviews?.[k];if(next&&rank(k)<SKILL_RANK_MAX){const preview=document.createElement('details');preview.className='rank-preview';preview.setAttribute?.('data-detail-key',detailKey('rank',k));preview.innerHTML='<summary>次のランク R'+(rank(k)+1)+' のプレビュー</summary>'+effectGroupsHtml(next,(v,i)=>{const old=s.skillPreviews[k]?.[i]?.metrics||{};const delta=Object.entries(v.metrics||{}).filter(([key,n])=>Number.isFinite(n)&&Number.isFinite(old[key])&&n>old[key]).map(([key,n])=>({damage:'ダメージ',crit:'会心',break:'崩し',shield:'盾',heal:'回復',hot:'持続回復',duration:'持続T',tier:'Tier',energy:'E',intercept:'肩代わり%',cooldown:'CD短縮',strip:'障壁解除',directResist:'直接軽減%',bonus:'与ダメ%',pierce:'貫通%',ammo:'弾薬',echo:'反響'}[key]||key)+' +'+(n-old[key]));return delta;})+(Object.hasOwn(s.skillMilestones||{},k)?'<p class="rank-milestone">'+(s.skillMilestones[k]?'次の実効果増加は R'+s.skillMilestones[k].rank+'（ここから計 '+s.skillMilestones[k].cost+'技晶）':'最大ランクまで効果値の変化なし')+'</p>':'');card.append(preview);}
     makeButton(controls,rank(k)>=SKILL_RANK_MAX?'最大ランク':'強化 '+cost+'技晶',()=>act('train',{key:k}),{disabled:!editable||locked||rank(k)>=SKILL_RANK_MAX||p.insight<cost,cls:'primary'});
     makeButton(controls,'ランクを下げる（+'+(p.skillSpend?.[k]?.[rank(k)]||0)+'技晶）',()=>act('untrain',{key:k}),{disabled:!editable||locked||rank(k)<=1,cls:'ghost'});
    }card.append(controls);return card;
@@ -331,7 +408,6 @@ function renderBuild(){
   for(const k of p.relics){const o=RELICS[k],card=document.createElement('article');card.className='gear-card';card.innerHTML='<div class="gear-heading"><strong>'+esc(o.name)+'</strong><span class="badge rare">'+esc(RARITIES.find(x=>x.id===o.rarity)?.name||o.rarity)+' · R'+R.relicRank(p,k)+'/3</span></div><p>'+esc(R.relicText(p,k))+'</p>'+ (R.relicRank(p,k)<3?'<p class="subtle">次 R'+(R.relicRank(p,k)+1)+'：'+esc(R.relicText({...p,relicRanks:{...p.relicRanks,[k]:R.relicRank(p,k)+1}},k))+'</p>':'<p class="subtle">最大ランク</p>');list.append(card);}root.append(list);
   if(!p.relics.length){const empty=document.createElement('p');empty.className='subtle';empty.textContent='まだ遺物を所持していません。';root.append(empty);}
  }
- $('build-dialog').scrollTop=savedScroll||0;
 }
 function renderActivity(){
  const s=state,log=$('log'),chat=$('chat'),list=logTab==='battle'?s.battleLog:s.log;
@@ -343,8 +419,8 @@ function renderActivity(){
  if(oldScroll<40)chat.scrollTop=chat.scrollHeight;renderChatDock();
 }
 function render(){
- $('entry').hidden=true;$('game').hidden=false;renderTop();renderMap();renderParty();
- switch(state.phase){case 'lobby':renderLobby();break;case 'combat':case 'resolving':renderCombat();break;case 'result':renderResult();break;default:renderChoices();}
+ $('entry').hidden=true;$('game').hidden=false;$('game').className='phase-'+state.phase;syncTurnCue();renderTop();renderMap();renderParty();
+ switch(state.phase){case 'lobby':preserveView($('stage'),roomScope()+':lobby',renderLobby);break;case 'combat':case 'resolving':renderCombat();break;case 'result':preserveView($('stage'),roomScope()+':result',renderResult);break;default:preserveView($('stage'),roomScope()+':'+state.phase+':'+state.seq,renderChoices);}
  renderActivity();if($('build-dialog')?.open)renderBuild();if($('disband-dialog')?.open)renderDisband();
 }
 try{const saved=JSON.parse(sessionStorage.getItem('abyssward.session')||'null');if(saved?.room&&saved?.token){identity=saved;status('再接続中');api('state');}}catch{}

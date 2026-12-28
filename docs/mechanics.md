@@ -138,4 +138,4 @@ r = 現在のランク−1。R1のスキル固有値に対し、以下の規則�
 
 ## 参照ソース
 
-ゲーム内データ・計算処理を参照。v4.6.0の統合ルール（`public/rules.js` と `public/expansion.js`、`public/rebalance.js`、`public/v4.js`、`public/v41.js`、`public/v42.js`、`public/v43.js`、`public/v44.js`、`public/v45.js`）、`engine.js`、`progression.js`。単純な旧定義ではなく、全更新を適用した最終エクスポートを使用。
+ゲーム内データ・計算処理を参照。v4.6.1の統合ルール（`public/rules.js` と `public/expansion.js`、`public/rebalance.js`、`public/v4.js`、`public/v41.js`、`public/v42.js`、`public/v43.js`、`public/v44.js`、`public/v45.js`）、`engine.js`、`progression.js`。単純な旧定義ではなく、全更新を適用した最終エクスポートを使用。

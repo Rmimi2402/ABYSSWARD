@@ -5,11 +5,12 @@ class El {
  set innerHTML(v){this.html=v;this.children=[];}
  get innerHTML(){return this.html||'';}
  append(x){this.children.push(x);}
+ insertBefore(x,b){const i=this.children.indexOf(b);this.children.splice(i<0?this.children.length:i,0,x);}
  querySelectorAll(){return [];}
  showModal(){this.open=true;} close(){this.open=false;}
 }
-function client(){
- const els={},document={getElementById:id=>els[id]??=new El(),createElement:tag=>new El(tag)},ctx=vm.createContext({document,setInterval(){},setTimeout(){},console,sessionStorage:{getItem(){return null;},setItem(){},removeItem(){}}});
+function client(overrides={}){
+ const els={},document={getElementById:id=>els[id]??=new El(),createElement:tag=>new El(tag)},ctx=vm.createContext({document,setInterval(){},setTimeout(){},console,sessionStorage:{getItem(){return null;},setItem(){},removeItem(){}},...overrides});
  const run=code=>vm.runInContext(code,ctx);
  for(const f of ['expansion.js','rebalance.js','v4.js','v41.js','v42.js','v43.js','v44.js','v45.js','v46.js','rules.js','client.js'])run(fs.readFileSync(path.join(__dirname,'../public',f),'utf8'));
  return {els,run,load:s=>run('state=JSON.parse('+JSON.stringify(JSON.stringify(s))+');render();')};
@@ -73,7 +74,7 @@ test('v4.3 preparation exchange, merchant slot display, disband confirmation and
  c.els['chat-toggle'].onclick();assert.equal(c.els['chat-panel'].hidden,false);c.els['chat-close'].onclick();assert.equal(c.els['chat-panel'].hidden,true);
  r.chat.push({id:'test-chat',name:'B',message:'こんにちは'});c.load(G.view(r,a));assert.match(c.els['chat-toggle'].textContent,/1件/);
  G.enter(r,{id:'shop',kind:'merchant',name:'闇商人'});c.load(G.view(r,a));assert.ok(all(c.els.stage).some(e=>e.innerHTML.includes('slot-badge')&&e.innerHTML.includes('T1')));
- G.enter(r,{id:'f',kind:'battle',name:'戦闘',types:['brute','seer']});c.load(G.view(r,a));assert.match(c.els.stage.innerHTML,/order-roll/);assert.match(c.els.stage.innerHTML,/order-position/);
+ G.enter(r,{id:'f',kind:'battle',name:'戦闘',types:['brute','seer']});c.load(G.view(r,a));assert.ok(all(c.els.stage).some(e=>e.innerHTML.includes('order-roll')&&e.innerHTML.includes('order-position')));
 });
 
 test('v4.3.2 skill slots highlight five equipped skills, empty slots, filters and fixed skills',()=>{
@@ -140,4 +141,68 @@ test('v4.6 independent enemy telegraphs, slow skills, overbreak, disabled magic 
  c.run("buildTab='relic';renderBuild();");assert.ok(all(c.els['build-content']).some(e=>e.innerHTML.includes('R2/3')&&e.innerHTML.includes('次 R3')));
  c.load(G.view(r,b));assert.ok(c.els['skip-wait'].hidden);
  function RulesName(k){return require('../public/rules').SKILLS[k].name;}
+});
+
+test('v4.6.1 groups effects by target across live, training and reward previews without dropping values',()=>{
+ const c=client(),r=G.room('123456',G.player('A','arcanist'),true);G.start(r,{seed:42});const a=r.players[0];G.grantXp(r,a,1000);G.enter(r,{id:'f',kind:'battle',name:'試験',types:['brute','seer']});c.load(G.view(r,a));
+ const markup=c.run("previewHtml('u_arcanist')");
+ assert.equal((markup.match(/class="effect-line"/g)||[]).length,1);
+ assert.equal((markup.match(/敵全体/g)||[]).length,1);assert.match(markup,/脆弱/);assert.match(markup,/ダメージ/);
+ const html=c.run("effectGroupsHtml([{target:'敵全体',text:'<毒>'},{target:'自分',text:'E +5'},{target:'敵全体',text:'崩し 2'}],(v,i)=>['差分 '+i])");
+ assert.equal((html.match(/class="effect-line"/g)||[]).length,2);assert.match(html,/&lt;毒&gt;.*差分 0.*崩し 2.*差分 2.*自分.*E \+5.*差分 1/);
+ c.run("buildTab='skills';renderBuild()");
+ const upgrade=all(c.els['build-content']).find(e=>e.className==='rank-preview'&&e.innerHTML.includes('脆弱')&&e.innerHTML.includes('ダメージ'));
+ assert.ok(upgrade);assert.equal((upgrade.innerHTML.match(/class="effect-line"/g)||[]).length,1);assert.match(upgrade.innerHTML,/stat-up/);
+ const view=G.view(r,a);view.phase='academy';view.options=[{id:'learn:hex',name:'試験技',category:'skill',description:'テスト',preview:view.skillPreviews.hex}];c.load(view);
+ const choice=all(c.els.stage).find(e=>e.className.startsWith('choice-card'));assert.equal((choice.innerHTML.match(/class="effect-line"/g)||[]).length,1);
+});
+
+test('v4.6.1 shared rarity palette and clearly distinguished member states',()=>{
+ const R=require('../public/rules'),P=require('../progression'),r=G.room('123456',G.player('A','monk'),false),b=G.player('B','warden');r.players.push(b);const a=r.players[0],c=client();
+ c.load(G.view(r,a));assert.match(c.els.party.innerHTML,/state-waiting/);assert.match(c.els.party.innerHTML,/準備中/);
+ b.ready=true;c.load(G.view(r,a));assert.match(c.els.party.innerHTML,/state-done/);assert.match(c.els.party.innerHTML,/準備完了/);
+ G.start(r,{seed:42});G.enter(r,{id:'shop',kind:'merchant',name:'商人'});const opt=G.view(r,a).options.find(o=>o.gear);assert.ok(opt);
+ // Supply the merchant's item as an inventory fixture, without mutating its rarity.
+ G.dropGear(r,a,opt.gear);c.load(G.view(r,a));c.run("buildTab='gear';gearFilter="+JSON.stringify(opt.gear.slot)+";renderBuild()");
+ const rarity='rarity-'+R.RARITIES[opt.gear.rarity].id;
+ assert.ok(all(c.els.stage).some(e=>e.className.includes('equipment-rarity')&&e.className.includes(rarity)));
+ assert.ok(all(c.els['build-content']).some(e=>e.className.includes('equipment-rarity')&&e.className.includes(rarity)));
+ assert.ok(all(c.els['build-content']).some(e=>e.className.startsWith('equipment-slot')&&e.className.includes(rarity)));
+ const css=fs.readFileSync(path.join(__dirname,'../public/style.css'),'utf8');for(const tier of R.RARITIES)assert.ok(css.includes('.equipment-rarity.rarity-'+tier.id));
+ G.enter(r,{id:'f',kind:'battle',name:'試験',types:['brute']});G.planning(r,b,r.seq,{skill:'guard'});c.load(G.view(r,a));assert.match(c.els.party.innerHTML,/state-planned/);assert.match(c.els.party.innerHTML,/選択中：/);
+ G.lock(r,b,r.seq,true);c.load(G.view(r,a));assert.match(c.els.party.innerHTML,/state-done/);assert.match(c.els.party.innerHTML,/選択完了/);
+});
+
+test('v4.6.1 retains detail expansion, closure and independent scroll positions through redraws',()=>{
+ const c=client(),r=G.room('123456',G.player('A','monk'),true);G.start(r,{seed:42});const a=r.players[0];G.enter(r,{id:'f',kind:'battle',name:'試験',types:['brute']});G.applyStatus(r,a,'bleed',2,2,r.enemies[0].id);c.load(G.view(r,a));
+ assert.match(c.els.party.innerHTML,/data-detail-key="[^"]+:status:/);
+ // Bare DOM fixture reproduces replacement of details and independent scroll nodes.
+ assert.equal(c.run(`
+  const detail=(key,open=false)=>({dataset:{detailKey:key},open});
+  let ds=[detail('rank:a',true),detail('rank:b',false)],ss=[{dataset:{scrollKey:'skills'},scrollTop:150}];
+  const root={scrollTop:50,querySelectorAll:q=>q.startsWith('details')?ds:ss};
+  viewScopes.set(root,'same');
+  const redraw=()=>{ds=[detail('rank:b',true),detail('rank:a',false)];ss=[{dataset:{scrollKey:'skills'},scrollTop:0}];root.scrollTop=0};
+  preserveView(root,'same',redraw);
+  ds[0].open===false&&ds[1].open===true&&ss[0].scrollTop===150&&root.scrollTop===50
+ `),true);
+ assert.equal(c.run(`ds[1].open=false;preserveView(root,'same',redraw);!ds[1].open`),true);
+ assert.equal(c.run(`preserveView(root,'new',redraw);ss[0].scrollTop===0&&root.scrollTop===0`),true);
+ // In battle the action controls are separate from the scrollable skill list.
+ assert.ok(all(c.els.stage).some(e=>e.className==='combat-skills'));
+ const controls=all(c.els.stage).find(e=>e.className==='combat-controls');assert.ok(all(controls).some(e=>e.textContent==='行動確定'));
+ c.els['build-dialog'].open=true;const v=G.view(r,a);v.phase='resolving';v.seq++;v.resolution={index:0,total:2,lines:[]};c.load(v);assert.equal(c.els['build-dialog'].open,true);
+});
+
+test('v4.6.1 notification is once per selectable turn, respects audio unlock and saved toggle',async()=>{
+ let cues=0;const stored={};
+ class Audio{constructor(){this.state='suspended';this.currentTime=0;this.destination={};}resume(){this.state='running';return Promise.resolve();}createOscillator(){return {frequency:{setValueAtTime(){}},connect(){},start(){cues++},stop(){}}}createGain(){return {gain:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){}}}}
+ const c=client({AudioContext:Audio,localStorage:{getItem:k=>stored[k],setItem:(k,v)=>stored[k]=v}}),r=G.room('123456',G.player('A','monk'),true);G.start(r,{seed:42});const a=r.players[0];G.enter(r,{id:'f',kind:'battle',name:'試験',types:['brute']});
+ let view=G.view(r,a);c.load(view);assert.equal(cues,0);c.run('unlockTurnAudio()');await new Promise(setImmediate);assert.equal(cues,1);
+ c.load(view);c.run('unlockTurnAudio()');assert.equal(cues,1);view.players[0].locked=true;c.load(view);view.players[0].locked=false;c.load(view);assert.equal(cues,1);
+ view.turn++;view.seq++;c.load(view);assert.equal(cues,2);
+ c.els['turn-sound'].onclick();assert.equal(stored['abyssward.turnSound'],'off');view.turn++;view.seq++;c.load(view);assert.equal(cues,2);
+ c.els['turn-sound'].onclick();assert.equal(stored['abyssward.turnSound'],'on');view.turn++;view.seq++;view.players[0].hp=0;c.load(view);assert.equal(cues,2);
+ view.turn++;view.seq++;view.players[0].hp=1;c.load(view);assert.equal(cues,3);
+ view.phase='resolving';view.seq++;view.resolution={index:0,total:1,lines:[]};c.load(view);assert.equal(cues,3);
 });

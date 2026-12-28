@@ -195,7 +195,7 @@ write('mechanics.md',[
  '継続ダメージは敵の場合、10+6×Tier+0.4×√最大HP の上限が適用される。味方に毒と治癒阻害が同時にある場合は、より大きい回復減少率のみ適用。持続回復は術者ごとに管理し、同じ術者からの再付与は回復量・残りTをそれぞれ大きい方に更新。異なる術者の持続回復は別個に発動。同じ状態を重ねてもTierは加算されず、より強い効果が優先される。治癒阻害は同Tierなら残りTを更新、低Tierは高Tierを延長しない。','',
  '## 行動制限（Tierなし）','','- 気絶：次の行動を1回失う。元技のE・奥義・専用資源は消費しない。防御を選んで確定できるが行動は失敗する。\n- 沈黙：次の行動は魔法系スキル使用不可。\n- 麻痺：次の行動は攻撃系スキル使用不可（HPダメージを持つ技＋一部攻撃技）。\n- 既に選んだ技が戦闘中に禁止された場合は防御に変更。浄化で解除でき、付与された次Tまで再制御されない。HPダメージが通った場合のみ敵から付与。魔法・攻撃系統は各職スキルページに表記。','', '## 才能','','各才能は最大'+R.MAX_TALENT+'段階。振り直しでは1ポイントずつ返却可能。',table(['才能','1段階ごとの効果','2段階ごと','3段階ごと','6段階ごと','ゲーム内の説明'],Object.values(R.TALENTS).map(t=>[t.name,stats(t.each),stats(t.two),stats(t.step),stats(t.six),t.description])),
  '<a name="stats"></a>','## 全ステータス用語・上限','',table(['ステータス名','内部ID','意味'],basicMechanics.map(([k,d])=>[SL[k],'`'+k+'`',d])),
- '## 参照ソース','','ゲーム内データ・計算処理を参照。v4.6.0の統合ルール（`public/rules.js` と `public/expansion.js`、`public/rebalance.js`、`public/v4.js`、`public/v41.js`、`public/v42.js`、`public/v43.js`、`public/v44.js`、`public/v45.js`）、`engine.js`、`progression.js`。単純な旧定義ではなく、全更新を適用した最終エクスポートを使用。'
+ '## 参照ソース','','ゲーム内データ・計算処理を参照。v4.6.1の統合ルール（`public/rules.js` と `public/expansion.js`、`public/rebalance.js`、`public/v4.js`、`public/v41.js`、`public/v42.js`、`public/v43.js`、`public/v44.js`、`public/v45.js`）、`engine.js`、`progression.js`。単純な旧定義ではなく、全更新を適用した最終エクスポートを使用。'
 ].join('\n'));
 write('enemy-priorities.md',[
  '# 敵の最速・最遅行動', '[Wikiトップ](README.md) · [戦闘仕様](combat-v46.md)', '',
@@ -204,8 +204,8 @@ write('enemy-priorities.md',[
  '## 味方の最遅スキル','',table(['スキル','職業','詳細'],Object.entries(S).filter(([k,s])=>s.priority<0).map(([k,s])=>{const owner=s.owner||Object.entries(C).find(([id,c])=>c.skills.includes(k)||c.ultimate===k)?.[0];return [s.name,C[owner]?.name||'共通','[スキル詳細](classes/'+owner+'.md#skill-'+k+')'];}))
 ].join('\n'));
 write('README.md',[
- '# ABYSSWARD v4.6.0 ゲームデータ集','',
- '協力型ターン制ローグライクRPG「ABYSSWARD」の現行v4.6.0データリファレンス。GitHub上で各Markdownを閲覧できる。','',
+ '# ABYSSWARD v4.6.1 ゲームデータ集','',
+ '協力型ターン制ローグライクRPG「ABYSSWARD」の現行v4.6.1データリファレンス。GitHub上で各Markdownを閲覧できる。','',
  '## 目次','',table(['資料','内容'],[
  ['[職業一覧](classes/README.md)','全'+Object.keys(C).length+'職の比較・パッシブ・初期ステータス・職別ページ'],
  ['[共通スキル](skills/README.md)','全'+R.COMMON.length+'種の共通技'],
@@ -217,6 +217,6 @@ write('README.md',[
  '## 収録データ数','','- 職業：'+Object.keys(C).length+'\n- スキル：'+Object.keys(S).length+'（共通'+R.COMMON.length+'、初期固有'+initial+'、追加習得'+learned+'、奥義'+ultimate+'）\n- 装備：'+count+'（武器・防具・アクセサリー各'+Object.values(GE).filter(x=>x.slot==='weapon').length+'）\n- 遺物：'+Object.keys(RE).length+'（'+Object.entries(rarityNames).map(([r,n])=>n+Object.values(RE).filter(e=>e.rarity===r).length).join('、')+'）','',
  '## 数値の読み方','','- スキルページに記載する基礎値は最終ルール定義由来。実値例は実装済みの戦闘プレビュー関数から出力。\n- 装備はランダムに性能が変わるため、テンプレートの基礎値を掲載。実際の数値はTier・品質・接辞・精錬に依存。\n- ゲーム内説明と実計算が食い違う場合、効果表・計算ルールを優先。\n- この資料はゲームソースから作成した参照用スナップショット。サーバーやゲーム本体を変更するものではない。','',
  '## GitHubに載せる方法','','このフォルダ `docs/` を既存リポジトリのルートにコピーし、コミットする。既存のルートREADMEに `[ゲームデータ集](docs/README.md)` を追加すると、このページへ誘導できる。','',
- '参照元：ABYSSWARD v4.6.0 の最終統合ルール、`engine.js`、`progression.js`（詳細は[計算ルール](mechanics.md)）。'
+ '参照元：ABYSSWARD v4.6.1 の最終統合ルール、`engine.js`、`progression.js`（詳細は[計算ルール](mechanics.md)）。'
 ].join('\n'));
 console.log({classes:Object.keys(C).length,initial,learned,ultimate,skills:Object.keys(S).length,gear:count,relics:Object.keys(RE).length});

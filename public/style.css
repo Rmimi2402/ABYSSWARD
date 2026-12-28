@@ -126,3 +126,144 @@ dialog{color:var(--ink);background:#142132;border:1px solid #526b7f;border-radiu
 .overbreak { color:#f2b976; }
 .overbreak-bar > div, .overbreak-bar > span { background:#d99548; }
 .order-main { min-width:0; }
+
+/* v4.6.1 — shared rarity colors, participation status, compact battle dashboard */
+.equipment-rarity.rarity-common{--rarity-surface:#26313d}
+.equipment-rarity.rarity-uncommon{--rarity-surface:#20382f}
+.equipment-rarity.rarity-rare{--rarity-surface:#20364d}
+.equipment-rarity.rarity-epic{--rarity-surface:#352a49}
+.equipment-rarity.rarity-legendary{--rarity-surface:#433622}
+.gear-card.equipment-rarity,.gear-card.equipment-rarity.equipped,.choice-card.equipment-rarity,.choice-card.equipment-rarity.rare-choice,.choice-card.equipment-rarity.selected,.equipment-slot.equipment-rarity{
+ background:var(--rarity-surface);border-color:var(--rarity);border-left:3px solid var(--rarity);
+}
+.gear-card.equipment-rarity.equipped,.choice-card.equipment-rarity.selected{box-shadow:inset 0 0 0 1px #8ee6b3}
+.equipment-rarity .gear-heading strong,.choice-card.equipment-rarity h3{color:var(--rarity)}
+.equipment-rarity .badge.rare{color:var(--rarity);border-color:var(--rarity)}
+.state-waiting{--state-bg:#493923;--state-border:#aa8545;--state-fg:#ffe0a1}
+.state-planned{--state-bg:#233e57;--state-border:#638db6;--state-fg:#c4e1ff}
+.state-done{--state-bg:#1e4236;--state-border:#68ae92;--state-fg:#b9f4d5}
+.state-host{--state-bg:#343148;--state-border:#8d82b3;--state-fg:#e2d8ff}
+.state-down{--state-bg:#472a34;--state-border:#9b5768;--state-fg:#fcbec5}
+.state-neutral{--state-bg:#263343;--state-border:#53667c;--state-fg:#c0d1e2}
+.party-card .plan-summary,.team-plan{background:var(--state-bg,#1c2d3e);border:1px solid var(--state-border,#405a6d);color:var(--state-fg,#b8d8df)}
+.team-plan strong{color:var(--state-fg,#e0f3e9)}
+.party-card[class*="state-"]{box-shadow:inset 0 -2px var(--state-border,#405a6d)}
+.party-card.me[class*="state-"]{box-shadow:inset 0 -2px var(--state-border,#405a6d),0 0 0 1px #73c9bd45}
+.choice-card.selected:not(.equipment-rarity),.plan-panel.locked{background:#1e4236;border-color:#68ae92}
+#turn-sound[aria-pressed="true"]{color:#b9f4d5;border-color:#47775f}
+#turn-sound[aria-pressed="false"]{color:#a6b2c0}
+.effect-line{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);align-items:baseline;gap:3px 7px;padding:5px 6px}
+.effect-line .effect-target{font-size:11px;color:#9fb8cd;max-width:8em;overflow-wrap:anywhere}
+.effect-values{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;min-width:0}
+.effect-line .effect-value{display:inline-flex;flex-wrap:wrap;gap:2px 5px;align-items:baseline;min-width:0}
+.effect-line .effect-value+ .effect-value{border-left:1px solid #385164;padding-left:8px}
+.effect-line .effect-value b{font-size:12px;line-height:1.4}
+.effect-line .effect-value small.stat-up{color:#a0eac0;font-size:11px}
+.combat-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:12px;min-height:0}
+.combat-tactics,.combat-actions,.combat-skills,.combat-controls{min-width:0;min-height:0}
+.combat-actions{display:flex;flex-direction:column;gap:6px}
+.combat-tactics .enemy-grid,.combat-tactics .enemy-grid.crowded{grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:8px}
+.combat-tactics .initiative,.combat-tactics .plan-overview{margin:0 0 10px}
+.combat-tactics .order-list{grid-template-columns:repeat(auto-fit,minmax(min(125px,100%),1fr));gap:4px}
+.combat-tactics .order-item{min-height:44px;grid-template-columns:15px minmax(0,1fr) 32px;padding:5px;gap:3px}
+.combat-tactics .order-item .order-roll strong{font-size:18px}
+.combat-tactics .order-main b{font-size:12px}
+.combat-tactics .plan-grid{grid-template-columns:repeat(auto-fit,minmax(min(120px,100%),1fr));gap:5px}
+.combat-tactics .team-plan{padding:5px;gap:2px}
+.combat-tactics .team-plan strong{font-size:12px}
+.combat-tactics .enemy-card{padding:10px}
+.combat-skills .section-small{margin:8px 0 5px}
+.combat-skills .section-small:first-child{margin-top:0}
+.combat-skills .skill-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.combat-skills .skill{padding:8px;min-width:0;gap:3px}
+.combat-skills .skill-top{flex-wrap:wrap;gap:2px 5px}
+.combat-actions .battle-summary{margin:0;gap:4px;padding:6px 8px}
+.combat-actions .battle-resource{margin-bottom:4px}
+.combat-controls .plan-panel,.combat-controls .target-panel{margin:0;padding:7px 9px}
+.combat-controls{display:flex;flex-direction:column;gap:5px}
+.combat-controls .targets{gap:4px;max-height:104px;overflow:auto;overscroll-behavior:contain}
+.combat-controls .target-btn{padding:6px 8px;font-size:11px}
+.combat-controls .selected-preview{max-height:90px;overflow:auto;overscroll-behavior:contain}
+.combat-controls .plan-panel p{margin:4px 0;font-size:11px}
+.combat-controls .plan-panel h3,.combat-controls .target-panel h3{margin:0 0 3px}
+.combat-controls .plan-actions button{padding:8px 12px}
+.phase-lobby .stage-footer{margin:8px 0 12px}
+.phase-lobby .lobby-settings{margin-top:0;padding:8px}
+.phase-lobby .stage-footer{position:sticky;top:0;background:#141d2a;z-index:2;padding:5px 0}
+@media(min-width:1050px) and (min-height:580px){
+ body:has(#game:not([hidden])){height:100dvh;overflow:hidden;display:flex;flex-direction:column}
+ body:has(#game:not([hidden])) .topbar{height:48px;min-height:48px;padding:0 14px;flex-shrink:0}
+ body:has(#game:not([hidden])) .sigil{width:32px;height:32px;font-size:19px}
+ body:has(#game:not([hidden])) main{width:100%;max-width:2200px;min-height:0;flex:1;display:flex;flex-direction:column;padding:8px 12px 10px}
+ #game:not([hidden]){display:flex;flex:1;flex-direction:column;min-height:0;gap:7px}
+ .runbar{padding:7px 11px;margin:0;gap:8px;flex-wrap:wrap}
+ .run-title{font-size:17px}
+ .runbar button,.topbar button{padding:5px 8px;font-size:12px}
+ .run-info,.run-buttons{gap:5px}
+ .stat-chip,.wallet-chip{padding:4px 7px;font-size:12px}
+ .map{padding:5px 9px;margin:0}
+ .map-act-label{margin-bottom:1px;font-size:10px}
+ .map-node{height:20px}
+ .game-grid{flex:1;min-height:0;align-items:stretch;gap:8px;grid-template-columns:minmax(170px,clamp(170px,17vw,245px)) minmax(0,1fr) minmax(190px,clamp(190px,18vw,285px))}
+ .game-grid>.party-column,.game-grid>.stage,.game-grid>.activity-column{min-height:0;min-width:0;max-height:100%}
+ .party-column{display:flex;flex-direction:column;padding:9px}
+ #party{overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-gutter:stable}
+ .party-card{padding:8px;margin-bottom:6px}
+ .party-card .plan-summary{font-size:12px;padding:5px;min-height:0}
+ .stage{padding:10px;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+ .phase-combat .stage,.phase-resolving .stage{display:flex;flex-direction:column;overflow:hidden;scrollbar-gutter:auto}
+ .stage-head{margin-bottom:6px;flex-shrink:0}
+ .stage-head h1{font-size:19px}
+ .stage-head p{font-size:11px;margin-top:2px}
+ .combat-layout{flex:1;min-height:0;gap:8px;grid-template-columns:minmax(0,0.94fr) minmax(0,1.2fr)}
+ .combat-tactics,.combat-skills{overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding-right:3px}
+ .combat-tactics{border-right:1px solid var(--line)}
+ .combat-skills{flex:1}
+ .combat-controls{flex-shrink:0}
+ .combat-actions .battle-summary{flex-shrink:0;font-size:11px}
+ .playback-layout .combat-actions{overflow:auto}
+ .activity-column{position:static;grid-column:auto;display:flex;padding-bottom:47px;align-self:stretch}
+ .activity-column .activity{flex:1;min-height:0;display:flex;flex-direction:column;padding:9px}
+ .activity-column .log{flex:1;height:auto;min-height:0;overflow:auto}
+ .activity-column .panel-heading{flex-wrap:wrap;gap:4px}
+ .activity-column .log-tabs button{padding:4px 6px;font-size:11px}
+ .chat-dock{position:fixed;right:12px;bottom:10px;width:min(365px,calc(100vw - 24px))}
+ .chat-toggle{width:auto}
+ .chat-panel{box-shadow:0 8px 30px #0009;order:-1}
+ .chat-panel .chat{height:clamp(115px,30vh,340px)}
+}
+@media(min-width:1650px) and (min-height:580px){.combat-layout{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}.combat-skills .skill-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:1049px), (max-height:579px){
+ .combat-layout{grid-template-columns:1fr}
+ .combat-tactics{max-height:50vh;overflow:auto;overscroll-behavior:contain}
+ .combat-skills{max-height:53vh;overflow:auto;overscroll-behavior:contain}
+ .combat-controls{position:sticky;bottom:0;z-index:3;background:#141d2a;padding:5px 0}
+ .phase-combat .party-column,.phase-resolving .party-column{max-height:40vh;display:flex;flex-direction:column}
+ .phase-combat #party,.phase-resolving #party{overflow:auto;min-height:0}
+}
+@media(max-width:720px){
+ .top-actions{gap:5px;flex-wrap:wrap;justify-content:flex-end}
+ .top-actions button{padding:5px 8px;font-size:11px}
+ .brand{font-size:14px;letter-spacing:1px;gap:5px}
+ .brand small{font-size:9px}
+ .sigil{width:30px;height:30px;font-size:17px;flex-shrink:0}
+ .phase-combat .stage,.phase-resolving .stage{order:-1}
+ .phase-combat .game-grid,.phase-resolving .game-grid{padding-bottom:44px}
+ .combat-skills .skill-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .combat-controls .selected-preview{max-height:70px}
+ .combat-controls .targets{max-height:85px}
+ .combat-controls{bottom:48px}
+}
+@media(max-width:360px){.combat-skills .skill-grid{grid-template-columns:1fr}}
+.combat-tactics .initiative{padding:7px}
+.combat-tactics .initiative h3{margin-bottom:5px;font-size:13px}
+.combat-tactics .order-list{max-height:140px;overflow:auto;overscroll-behavior:contain}
+.combat-tactics .plan-overview{padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:#142333}
+.combat-tactics .plan-overview summary{font-size:12px;cursor:pointer;color:#b9d5e9;font-weight:700}
+.combat-tactics .plan-overview .plan-grid{margin-top:6px}
+.combat-skills{position:relative}
+.combat-skill-jumps{display:flex;gap:4px;flex-wrap:wrap;flex-shrink:0}
+.combat-skill-jumps button{flex:1;padding:4px 6px;font-size:11px;color:#c2d7e6}
+.combat-skill-group+.combat-skill-group{margin-top:9px}
+.combat-skill-group .section-small{margin-top:0}
+.combat-skills .skill{min-height:80px}

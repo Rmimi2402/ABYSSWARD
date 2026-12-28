@@ -1,6 +1,6 @@
-# ABYSSWARD v4.6.0 ゲームデータ集
+# ABYSSWARD v4.6.1 ゲームデータ集
 
-協力型ターン制ローグライクRPG「ABYSSWARD」の現行v4.6.0データリファレンス。GitHub上で各Markdownを閲覧できる。
+協力型ターン制ローグライクRPG「ABYSSWARD」の現行v4.6.1データリファレンス。GitHub上で各Markdownを閲覧できる。
 
 ## 目次
 
@@ -57,4 +57,4 @@
 
 このフォルダ `docs/` を既存リポジトリのルートにコピーし、コミットする。既存のルートREADMEに `[ゲームデータ集](docs/README.md)` を追加すると、このページへ誘導できる。
 
-参照元：ABYSSWARD v4.6.0 の最終統合ルール、`engine.js`、`progression.js`（詳細は[計算ルール](mechanics.md)）。
+参照元：ABYSSWARD v4.6.1 の最終統合ルール、`engine.js`、`progression.js`（詳細は[計算ルール](mechanics.md)）。
