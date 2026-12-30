@@ -1,11 +1,11 @@
 'use strict';
 const R=require('./public/rules');
 const SCALE_KEYS=new Set(['atk','hp','armor','shield','afterHeal','turnHeal','lifesteal','lowAtk','highCost','startShield']);
-const FIXED_KEYS=new Set(['break','energy','startEnergy','startCharge','lifesteal','turnHeal','afterHeal','shards','bleedGuard','paidRefund']);
+const FIXED_KEYS=new Set(['regen','break','energy','startEnergy','startCharge','lifesteal','turnHeal','afterHeal','shards','bleedGuard','paidRefund']);
 const add=(out,stats,mult=1)=>{for(const [k,v] of Object.entries(stats||{}))out[k]=(out[k]||0)+v*mult;return out;};
 // All positive attributes can grow via refinement; rare discrete bonuses use slower milestones.
 // Generation scaling is intentionally unchanged; these rules apply only to refinement.
-const MILESTONE_3=new Set(['break','paidRefund','startCharge','lifesteal','turnHeal','afterHeal','shards']);
+const MILESTONE_3=new Set(['regen','break','paidRefund','startCharge','lifesteal','turnHeal','afterHeal','shards']);
 const MILESTONE_2=new Set(['energy','startEnergy','crit','directResist','pierce','bleedGuard']);
 function effective(item){
  const result={...item.stats},rank=item.refine||0;

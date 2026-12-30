@@ -116,5 +116,74 @@
  const v44=typeof module==="object"&&module.exports?require("./v44"):globalThis.ExpandAbyssward44;
  const v45=typeof module==="object"&&module.exports?require("./v45"):globalThis.ExpandAbyssward45;
  const v46=typeof module==="object"&&module.exports?require("./v46"):globalThis.ExpandAbyssward46;
- return v46(v45(v44(v43(v42(v41(v4(rebalance(expand(base)))))))));
+ const rules=v46(v45(v44(v43(v42(v41(v4(rebalance(expand(base)))))))));
+ rules.CLASSES.berserker.hp=165;
+ rules.CLASSES.berserker.passive='血戦本能：HP50%以下で攻撃+10。防御力0固定。Lvごとに最大HP+9。背水維持ONで戦闘中の回復上限50%。自傷技は現在HP基準。';
+ for(const [key,skill] of Object.entries(rules.SKILLS)){
+  if(skill.effects.some(effect=>effect.type==='injury') && (skill.owner==='berserker'||rules.CLASSES.berserker.skills.includes(key))){
+   skill.description=skill.description.replace('最大HP','現在HP');
+  }
+ }
+ rules.CLASSES.alchemist.passive+=' 直接攻撃の最終威力×0.68。';
+ rules.ULT_CHARGE=10;
+ rules.HOT_MULTIPLIER=0.65;
+ rules.OVERBREAK_ENERGY=10;
+ rules.xpNeed=level=>36+level*8;
+ rules.STAT_LABELS.regen='毎ターンE回復';
+ rules.AFFIXES.push({name:'脈動',stats:{regen:2}});
+ rules.RARITIES[4].affixes=3;
+ rules.RELICS.pulseglass={name:'脈動の砂時計',rarity:'rare',description:'毎ターンE回復+2。',stats:{regen:2}};
+
+ // v4.7.1: distinct tactical niches, not simply higher-cost copies.
+ const tune=(id,description,props,effects)=>{
+  const sk=rules.SKILLS[id];Object.assign(sk,{description,...props});
+  if(effects)sk.effects=effects;
+ };
+ const op=(type,target,value,extra={})=>({type,target,value,...extra});
+ const score=(target,value,bonus,duration,extra={})=>op('score',target,value,{bonus,duration,...extra});
+ const edit=(id,type,props)=>Object.assign(rules.SKILLS[id].effects.find(o=>o.type===type),props);
+ tune('sw_motif','単体E補助。次のE消費・非奥義技でE15返却、与ダメージ+15%、奥義+1。',{});
+ tune('sw_chorus','全体E補助。長期戦で複数人の消費Eを支える。',{});
+ tune('sw_solo','崩奏譜：指定した味方の次の有償崩し攻撃を強化。崩し+5（各敵の初回の崩しのみ）、E8返却、奥義+1。非攻撃・崩し0の技では消費しない。',{cost:28,tag:'崩し支援'},[score('ally',8,5,3,{variant:'break',breakBonus:5})]);
+ tune('sw_overture','加速と軽いE補助。次ターンの行動順を整える。',{});
+ tune('sw_fortissimo','強奏譜：味方全員の次の有償攻撃を強化。与ダメージ+32%、E4返却、奥義+1。非攻撃では消費しない。',{cost:43,tag:'火力支援'},[score('party',4,32,3,{variant:'burst'})]);
+ tune('sw_cadence','状態異常の全解除と共鳴譜による立て直し。',{});
+ tune('sw_refrain','再使用待ちのスキルを早め、味方1人にEを供給する。',{priority:1});
+ tune('v4_sentinel_0','最速で全員に軽い即時盾と加速II。守護結界より守りは薄いが次ターンの先手を取りやすい。',{cost:33},[op('shield','party',11,{duration:1}),op('haste','party',2,{tier:2})]);
+ tune('v3_duelist_2','攻撃の準備。最速で自身に加速II・鼓舞IIを付与し、Eも一部回収。',{cost:25},[op('haste','self',3,{tier:2}),op('power','self',3,{tier:2}),op('energy','self',10)]);
+ tune('v3_duelist_3','障壁を貫通する処刑技。HP35%以下で追加威力。終刃と違い通常速度で発動。',{cost:57});edit('v3_duelist_3','hit',{pierce:35,execute:34});
+ tune('storm','最速の分散攻撃。敵を最大3体選び、撃破や行動前の削りを狙う。',{cost:36,priority:1});
+ tune('v42_arcanist','分散崩し。最大3体へ弱めのダメージと崩し4。',{cost:42});edit('v42_arcanist','hit',{value:1,points:4,attackScale:.65});
+ tune('v3_arcanist_2','敵全体の障壁の一部を削ってから攻撃。墜星の詩より高コストだが障壁に強い。',{cost:60},[op('strip','allEnemies',18),...rules.SKILLS.v3_arcanist_2.effects]);
+ tune('nova','最遅の大範囲火力。味方の弱体・崩しの後に攻撃する。',{});edit('nova','hit',{value:40});
+ tune('v3_warden_0','最速の単体緊急回復。通常の灯火の治癒より高コストだが先行して救える。',{priority:1});edit('v3_warden_0','heal',{value:58});
+ tune('v3_alchemist_2','最遅の全体回復。敵の攻撃後にまとめて回復する。総回復力は生命の波動より高い。',{});edit('v3_alchemist_2','heal',{value:45});
+ tune('l_sweep','最速の低コスト全体攻撃。雨箭より軽く、敵の行動前の撃破に向く。',{cost:29,priority:1});
+ tune('l_spark','最速の崩しと小さな自己盾。純粋な穿心点穴より低い崩しだが、攻撃を受ける前の備えになる。',{},[...rules.SKILLS.l_spark.effects,op('shield','self',10,{duration:1})]);
+ tune('l_burn','最速の軽い範囲攻撃。障壁15%貫通・崩し・炎印で後続を支援。',{priority:1});
+ tune('l_charge','最速の連続E供給。盾を付与しない代わりに単体へのE補給に特化。',{cost:24,cd:0},[op('energy','ally',28)]);
+ tune('v3_oracle_0','全体E補給と持続盾。鼓舞は他の技に任せ、防御とEを同時に支える。',{cost:41},[op('energy','party',12),op('shield','party',12,{duration:2})]);
+ tune('v3_berserker_2','より強い鼓舞IV。長期の火力準備向け、血戦の始動は安価で最速。',{priority:0});edit('v3_berserker_2','power',{value:4,tier:4});
+ tune('v3_chrono_2','最速で単体のCDを3T短縮。重いスキルの再使用向け。E補給はなく高コスト。',{cost:43,cd:3},[op('cooldown','ally',3)]);
+ tune('l_reset','最速で味方1人のCDを2T短縮。軽めの再使用補助。',{});
+ tune('v3_soulweaver_2','敵全体を攻撃し、自身にまとまった吸命回復。冥府の潮と違い崩しは行わない。',{cost:49});edit('v3_soulweaver_2','hit',{value:14});edit('v3_soulweaver_2','heal',{value:24});
+ tune('pg_lance','最遅の反響消費技。高コストだが障壁35%貫通で反響を通す。',{});edit('pg_lance','hit',{pierce:35});
+ tune('gn_recover','弾薬よりE回収を優先する再装填。弾薬+1、E+31。',{cost:0,priority:1});edit('gn_recover','energy',{value:31});
+ tune('bd_shatter','最速の障壁・有益効果解除。術式封印は付与せず、既に張られた防御を破る役割。',{cost:25},[op('dispel','enemy',2),op('strip','enemy',48)]);
+ tune('pc_furnace','敵数に依存しない蓄熱特化。Eの純回収量は点火より少ないが熱を3得る。',{cost:25});edit('pc_furnace','resourceGain',{value:3});
+ tune('vl_steady','最速で照準3を蓄え加速III。Eは回復しないため、火力準備とE補給を使い分ける。',{cost:18});edit('vl_steady','resourceGain',{value:3});edit('vl_steady','haste',{tier:3});
+ tune('ww_flash','低コストの即時盾。持続しない分、今ターンの単発大技を受ける盾が厚い。',{cost:21});edit('ww_flash','shield',{value:32});
+ tune('ww_layer','最遅の重い持続盾。ターン終了前に次のラウンドを守るための先行準備。',{cost:38});edit('ww_layer','shield',{value:48});
+ tune('ww_extend','全員の既存持続盾の寿命を延ばす。盾を新規生成しない代わりに低コスト。',{cost:18,cd:1});
+ tune('hx_dusk','最速で全敵を強く減速し治癒阻害。直接ダメージより行動順の妨害を優先。',{});edit('hx_dusk','slow',{tier:3,value:3});edit('hx_dusk','healblock',{value:3});
+ // Shared floor curve. Initial four floors unchanged; endless bonus grows slowly and caps at +40%.
+ rules.CLASSES.scoreweaver.description='共鳴譜・崩奏譜・強奏譜でE補助、崩し、火力を使い分ける。味方との連携が重要。';
+ rules.CLASSES.scoreweaver.passive='星律：素早さ下限+2、上限+3。各種譜は非奥義の条件を満たすE消費技で発動。自身には付与不可・重複不可。';
+ rules.enemyDamageMultiplier=(floor,role,supplemental=false,partySize=6)=>{
+  const depth=Math.max(0,(floor||1)-4),rate=({boss:.020,elite:.017,normal:.013})[role]??.017;
+  const bonus=Math.min(depth,32)*rate+Math.min(.4,Math.max(0,depth-32)*.008);
+  return 1+bonus*(supplemental?.65:1)*(partySize<=2?.58:partySize<=4?.78:1);
+ };
+ const v48=typeof module==="object"&&module.exports?require("./v48"):globalThis.ExpandAbyssward48;
+ return v48(rules);
 });

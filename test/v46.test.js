@@ -46,18 +46,20 @@ test('slow player skill is actually last even against low dice; fast enemies act
  plan(r,a,'execute',e.id);plan(r,b,'strike',e.id);G.resolve(r);
  assert.deepEqual(r.initiative.map(u=>u.id),[e.id,b.id,a.id]);assert.equal(R.SKILLS.execute.priority,-1);
 });
-test('overflow and subsequent break hits trigger OVERBREAK once, exactly +5 party E and +40% damage',()=>{
+test('overflow and subsequent break hits trigger OVERBREAK once, exactly +10 party E and +40% damage',()=>{
  const r=setup(['monk','arcanist']),[a,b]=r.players,e=r.enemies[0];quiet(e);r.liveResolution=true;e.maxPoise=10;e.poise=9;
  a.talents.breaker=0;a.energy=100;b.energy=50;setOrder(r,[[a,0,80],[b,0,60],[e,0,1]]);
  plan(r,a,'iron_palm',e.id);plan(r,b,'shatter',e.id);G.resolve(r);G.resolve(r);
  assert.equal(e.broken,true);assert.ok(e.overbreak>=1);
  const before=b.energy;const breakDamage=G.attackFormula(b,e,100,'strike').normal;
  G.resolve(r);
- assert.equal(e.overbroken,true);assert.equal(e.overbreak,8);assert.equal(b.energy,before-R.SKILLS.shatter.cost+5);
+ assert.equal(e.overbroken,true);assert.equal(e.overbreak,8);assert.equal(b.energy,before-R.SKILLS.shatter.cost+10);
  const over=G.attackFormula(b,e,100,'strike').normal;assert.ok(over>breakDamage);assert.equal(over,140);
  assert.equal(r.battleLog.filter(l=>l.text.includes('OVERBREAK！')).length,1);
  while(r.phase==='resolving')G.resolve(r);
  quiet(e);setOrder(r,[[a,0,80],[b,0,60],[e,0,1]]);a.energy=100;plan(r,a,'iron_palm',e.id);plan(r,b,'guard');G.resolve(r);while(r.phase==='resolving')G.resolve(r);
+ assert.equal(e.broken,true);assert.equal(e.breakUntil,r.turn);
+ quiet(e);plan(r,a,'guard');plan(r,b,'guard');G.resolve(r);while(r.phase==='resolving')G.resolve(r);
  assert.equal(e.broken,false);assert.equal(e.overbreak,0);assert.equal(e.overbroken,false);assert.equal(r.battleLog.filter(l=>l.text.includes('OVERBREAK！')).length,1);
 });
 test('control effects restrict selection, mid-turn fallback, expiry after own action, immunity, and cleansing',()=>{
@@ -81,7 +83,7 @@ test('control preview variety and shield blocks enemy control',()=>{
  assert.deepEqual([...seen].sort(),['paralysis','silence','stun']);
  const r=setup(),[a,b]=r.players,e=r.enemies[0];quiet(e);r.liveResolution=true;a.shield=50;e.intent=hit(a,8,1);e.intent.statuses=[{key:'stun',turns:1}];setOrder(r,[[e,0,100],[a,0,90],[b,0,50]]);plan(r,a,'guard');plan(r,b,'guard');G.resolve(r);G.resolve(r);assert.ok(!a.effects.stun);
 });
-test('relic duplicates build R2/R3, all 72 relics improve, capped ones cannot appear, duplicates preferentially roll',()=>{
+test('relic duplicates build R2/R3, all relics improve, capped ones cannot appear, duplicates preferentially roll',()=>{
  const r=setup(),a=r.players[0],base=a.maxHp;
  for(const k of ['heart','keen','spark'])for(let rank=1;rank<=3;rank++){assert.ok(G.acquire(r,a,k));assert.equal(R.relicRank(a,k),rank);}
  assert.equal(a.maxHp,base+32);assert.equal(R.relicValue(a,'keen',5),11);assert.equal(R.relicValue(a,'spark',1),3);

@@ -1,6 +1,6 @@
 {
   "name": "abyssward",
-  "version": "4.6.1",
+  "version": "4.8.0",
   "private": true,
   "description": "Cooperative turn-based roguelike RPG",
   "scripts": {

@@ -1,17 +1,19 @@
-# ABYSSWARD v4.6.1 ゲームデータ集
+# ABYSSWARD v4.8.0 ゲームデータ集
 
-協力型ターン制ローグライクRPG「ABYSSWARD」の現行v4.6.1データリファレンス。GitHub上で各Markdownを閲覧できる。
+協力型ターン制ローグライクRPG「ABYSSWARD」の現行v4.8.0データリファレンス。GitHub上で各Markdownを閲覧できる。
 
 ## 目次
 
 | 資料 | 内容 |
 | --- | --- |
-| [職業一覧](classes/README.md) | 全20職の比較・パッシブ・初期ステータス・職別ページ |
+| [職業一覧](classes/README.md) | 全24職の比較・パッシブ・初期ステータス・職別ページ |
 | [共通スキル](skills/README.md) | 全6種の共通技 |
-| [装備一覧](equipment/README.md) | 全120種、部位別・レアリティ・接辞・精錬・分解 |
-| [遺物一覧](relics.md) | 全72種、レアリティ別・抽選確率・R1〜R3の効果 |
+| [装備一覧](equipment/README.md) | 全144種、部位別・レアリティ・接辞・精錬・分解 |
+| [遺物一覧](relics.md) | 全85種、レアリティ別・抽選確率・R1〜R3の効果 |
 | [成長・計算・用語](mechanics.md) | ランク強化、回復、盾、崩し、状態異常、才能、ステータスの意味 |
-| [v4.6.0 戦闘仕様](combat-v46.md) | 複数行動・OVERBREAK・行動制限・ホストの待機スキップ |
+| [戦闘仕様](combat-v46.md) | 複数行動・OVERBREAK・行動制限・ホストの待機スキップ |
+| [v4.8.0 新職業・全職レビュー](balance-v480.md) | HP代償・選択治癒・血契吸収・魂片・編成相性の詳細 |
+| [v4.7.1 バランス](balance-v471.md) | 敵の威力曲線とスキルの差別化 |
 | [敵・味方の行動優先度一覧](enemy-priorities.md) | 敵の最速・最遅技、味方の最遅技一覧 |
 
 ## 職業別ページ
@@ -38,13 +40,17 @@
 | [裂光の連弩士](classes/volleyer.md) | 単体DPS / 連射・拡散・収束 | 4 | 8 | [裂光・六連収束閃](classes/volleyer.md#skill-u_volleyer) |
 | [晶環の結界師](classes/wardweaver.md) | 支援 / 持続盾・補強 | 4 | 8 | [晶環・万界透天蓋](classes/wardweaver.md#skill-u_wardweaver) |
 | [蝕命の呪詛師](classes/hexplague.md) | 妨害 / 治癒阻害・呪蝕 | 4 | 8 | [蝕命・万象枯滅陣](classes/hexplague.md#skill-u_hexplague) |
+| [禁理の魔導士](classes/voidmage.md) | 魔法DPS / HP代償・虚蝕 | 4 | 8 | [禁理・終極虚星](classes/voidmage.md#skill-u_voidmage) |
+| [白環の導療師](classes/lifebinder.md) | 回復 / 選択集中・精密治癒 | 4 | 8 | [白環・三命の誓祷](classes/lifebinder.md#skill-u_lifebinder) |
+| [血契の守護者](classes/bloodguard.md) | 特殊タンク / 味方HP→盾・肩代わり | 4 | 8 | [血契・万血の赤城](classes/bloodguard.md#skill-u_bloodguard) |
+| [幽刈の死鎌士](classes/soulreaper.md) | 妨害 / 魂刈り・崩し | 4 | 8 | [幽刈・黄泉葬魂陣](classes/soulreaper.md#skill-u_soulreaper) |
 
 ## 収録データ数
 
-- 職業：20
-- スキル：270（共通6、初期固有80、追加習得164、奥義20）
-- 装備：120（武器・防具・アクセサリー各40）
-- 遺物：72（一般32、希少34、伝説6）
+- 職業：24
+- スキル：322（共通6、初期固有96、追加習得196、奥義24）
+- 装備：144（武器・防具・アクセサリー各48）
+- 遺物：85（一般36、希少39、伝説10）
 
 ## 数値の読み方
 
@@ -57,4 +63,4 @@
 
 このフォルダ `docs/` を既存リポジトリのルートにコピーし、コミットする。既存のルートREADMEに `[ゲームデータ集](docs/README.md)` を追加すると、このページへ誘導できる。
 
-参照元：ABYSSWARD v4.6.1 の最終統合ルール、`engine.js`、`progression.js`（詳細は[計算ルール](mechanics.md)）。
+参照元：ABYSSWARD v4.8.0 の最終統合ルール、`engine.js`、`progression.js`（詳細は[計算ルール](mechanics.md)）。

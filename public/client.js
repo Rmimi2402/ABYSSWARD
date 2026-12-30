@@ -109,7 +109,7 @@ function hasSkillResource(p,sk){const need=R.resourceForSkill(sk);return !need||
 function buildGuide(){
  const sk=k=>'<li><b>'+esc(SKILLS[k].name)+'</b>（E '+SKILLS[k].cost+resourceCostText(SKILLS[k])+' / CD '+SKILLS[k].cd+'T'+(SKILLS[k].priority?' / '+priorityText(SKILLS[k].priority):'')+' / '+skillTypes(SKILLS[k])+'） '+esc(SKILLS[k].description)+'</li>';
  const rows=Object.entries(CLASSES).map(([id,c])=>'<details><summary>'+esc(c.name)+' — '+esc(c.role)+'</summary><p>HP '+c.hp+' / 攻撃 '+c.atk+' / 素早さ '+c.speed.join('〜')+'</p><p>'+esc(c.passive)+'</p>'+(c.resource?'<p><b>'+esc(c.resource.name)+'</b>：'+esc(c.resource.description)+'</p>':'')+'<ul>'+[...c.skills,c.ultimate,...R.learnableFor({classId:id})].map(sk).join('')+'</ul></details>').join('');
- $('guide-content').innerHTML='<p>2〜6人協力。短編12層、長編36層、無窮遠征。1人練習あり。</p><h3>戦闘</h3><ul><li>敵のバフ・デバフ基準Tierは1〜5層I、6〜10層II、11〜15層III、16〜20層IV、21〜25層V、26〜30層VI、31層以降VII。範囲技などは一部低Tier。鼓舞で攻撃力・加速で素早さ・堅護で直接被ダメ軽減。堅護→鼓舞→加速の順に有益効果解除が可能。敵の治癒阻害は味方の即時・持続回復にも作用し、毒の回復低下とは高い方を適用。</li><li>敵の連撃は予告威力を複数回に分割し、各撃で防御・盾処理。状態異常はHPへダメージが通った時のみ、1行動で1回付与。補助行動は術式封印で阻止可能。</li><li>毎ターン敵味方が素早さの範囲内でダイスを振り、高い順に実行。行動前に倒れればスキップ。未選択の時間切れは緊急防御。</li><li>基本E100、遠征開始55、毎T+11。戦闘間で残りEは維持。集中でE18回復、即時盾は基本5＋Lv補正（4Lv上昇ごとに+1、最大14）＋防御補正（防御6ごとに+1、最大6）、合計最大25。盾性能＋は乗らない。スキル消費・現在の効果値はカードに表示。</li><li>分散攻撃は生存敵から指定数まで重複なしで各1回。ランダム連撃は命中ごとに生存敵を抽選し、同じ敵に複数ヒット可能。敵が1体なら全弾集中（撃破時点で終了）。同一敵への崩しは各技の初回のみ。会心・障壁・BREAKは命中ごとに計算し、E・弾薬・奥義ゲージは1行動分のみ。</li><li>崩しは専門技で蓄積。BREAKで次の敵行動を1回阻止、次ターン終了まで被ダメージ+25%。BREAK中も追崩しが有効。体勢耐性60%（最低8）でOVERBREAK、被ダメージ+40%と味方全員E+5。終了時にリセット。</li><li>即時盾はそのターン終了まで、持続盾は表示ターン終了まで。盾合計は最大HP55%まで。体勢耐性＝BREAKに必要な崩し量。持続回復はT終了時に発動。同じ術者の持続回復は更新。v4.3.1では最終回復量を85%に調整（四捨五入、最低1）。即時回復と持続Tは変更なし。</li><li>出血・毒・炎印、衰弱・脆弱・減衰、鈍足・加速・鼓舞は段階I〜VII。詳細は状態バッジを開く。毒で受回復も低下。気絶＝次の行動を1回失う、沈黙＝次の魔法不可、麻痺＝次の攻撃不可。いずれも浄化可能、直接HPダメージ時のみ、付与後の次Tまで再付与されない。</li><li>狂化は通常13T・ボス18Tから。侵食は通常23T、ボス30T。戦闘不能で傷痕（最大4）。共有灯火で蘇生可能。</li></ul><h3>職業の戦い方</h3><ul><li>災焔の爆術師：範囲命中で爆熱を獲得し、大爆発に消費。最大6。盾に吸収された命中も対象、1行動の異なる敵数のみ。</li><li>裂光の連弩士：指定した敵への連射（途中撃破で終了）、重複なしの拡散、焦点消費の収束射撃。焦点は最大5。弾薬不要。</li><li>晶環の結界師：盾を実際に付与・補強した人数に応じ晶核獲得（最大5）。補強・延長は最短残りTの既存持続盾にのみ適用。盾上限55%を維持。</li><li>蝕命の呪詛師：治癒阻害Tier毎10%（最大70%）で敵の回復・再生を減少。阻害Tierに応じて一部打撃強化。他の呪詛師とは同一効果で重複せず、高いTierを優先。</li><li>鉄掌の修羅：攻撃型タンク。防御力が多くの打撃技の基礎威力にも反映される（技ごとの上限あり）。不動の呼吸で味方を肩代わりし、範囲打撃や純崩し技を使い分ける。肩代わりの同時使用は最大割合を優先、同率なら先に行動した者。</li><li>鏡鎧の反閃騎士：敵1行動につき直接攻撃を受けると反響+1（最大6）。挑発で単体・複数攻撃の1人分を自分へ。反撃技は反響を全消費。</li><li>星譜の楽匠：共鳴譜を味方に付ける。次のE消費・非奥義技の火力と資源を補助。自分への付与不可、重複しない。</li><li>硝炎の砲撃士：弾薬は戦闘開始2、最大4。装填で補給し、砲撃技で消費。残弾不足は使用不可。</li><li>縛界の封術師：術式封印は障壁・回復・体勢再構築・浄化の次の1行動を阻止。特性抑制は凶暴・再生・呪いを停止し、不屈や既存障壁は維持。</li><li>装備新効果：直接被ダメ軽減（上限12%、防御後）、障壁貫通（装備等25%、技能合計60%まで）、特性持ち特効（上限25%）、高消費行動E返却（E30以上で最大5）。</li></ul><h3>状態・戦闘用語</h3><ul><li>体勢耐性：BREAKに必要な蓄積崩しの量。不屈で増加。BREAK中は追加崩しでOVERBREAKを狙える。</li><li>障壁：敵のHPより先にダメージを吸収する盾。破壊または障壁解除技まで残る。</li><li>出血：Tierごと最大HP2%、毒・炎印：Tierごと最大HP1.5%のターン終了時貫通ダメージ。敵への継続ダメージは上限あり。</li><li>毒：さらにTierごと受回復7%低下。脆弱：Tierごと被ダメージ+10%。衰弱・減衰：Tierごと与ダメージ-10%。</li><li>加速・鈍足：Tierごと次回ダイス範囲±5。鼓舞：Tierごと攻撃+4。</li><li>吸魔：Eを減少。盾剥離：攻撃前に盾の一定割合を除去。体勢再構築：蓄積崩しを最大耐性の30%分減少。浄化：弱体効果を解除。</li><li>最速：通常の素早さ順よりも先に処理。最速同士ではダイスの高い順。最遅は通常技の後、同じくダイスの高い順。一部敵は1Tに2〜3行動、それぞれ独立ダイス。</li></ul><h3>成長</h3><p>Lv80、才能10系統×12段階。才能は無料で1点ずつ返却・一括振り直し。固有奥義はLv4、ゲージ6とE28で発動（戦闘間に持ち越し、開始補正は最大2加算）。共通技6つと奥義は固定枠、職業技・習得技は別の5枠。共通技は低性能、強力な習得技は職業専用。同じ遺物は再抽選されR3まで強化。強化最大ランク15。技晶で強化、ランクを下げれば支払った技晶を全額返却。鍛晶で装備精錬。分解で支払った鍛晶を全額返却。E回復・崩し・攻撃のランク成長を強化。崩し補正は合計10まで全量、10を超えた分は2ごとに実効+1（端数切り上げ）。固定上限なし。崩し0の技には乗らない。ボスの回復技は基本回復量に自身の最大HPの5%（第二形態7%）を加算。最速→通常→最遅、同じ優先度ならダイス順。</p><p>武器・防具・装飾品各40系統。装備・才能・スキル調整は専用準備時間（60〜900秒）、全員準備完了で進行。行動時間最大600秒。報酬数と遺物の希少性は抽選。闇商人で複数購入可、各章のボス前に商人の進路が必ず出現。装備・成長の補給タブで残響片5を鍛晶または技晶4へ交換（1人1層3回）。解散投票は過半数で終了。</p><h3>職業・スキル</h3>'+rows+'<h3>共通技</h3><ul>'+COMMON.map(sk).join('')+'</ul><h3>遺物</h3><ul>'+Object.values(RELICS).map(o=>'<li><b>'+esc(o.name)+'</b> '+esc(o.description)+'</li>').join('')+'</ul><p>サーバー再起動でルーム消滅。同じタブなら再読み込みで復帰。</p>';
+ $('guide-content').innerHTML='<p>2〜6人協力。短編12層、長編36層、無窮遠征。1人練習あり。</p><h3>戦闘</h3><ul><li>5層以降は敵の通常・精鋭・ボスの攻撃と追撃の威力が段階強化（少人数は補正軽め）。20層以降のボスは5Tごとに最遅の単体大技「終淵・破命撃」を予告。対象と行動順を確認して守ろう。</li><li>敵のバフ・デバフ基準Tierは1〜5層I、6〜10層II、11〜15層III、16〜20層IV、21〜25層V、26〜30層VI、31層以降VII。範囲技などは一部低Tier。鼓舞で攻撃力・加速で素早さ・堅護で直接被ダメ軽減。堅護→鼓舞→加速の順に有益効果解除が可能。敵の治癒阻害は味方の即時・持続回復にも作用し、毒の回復低下とは高い方を適用。</li><li>敵の連撃は予告威力を複数回に分割し、各撃で防御・盾処理。状態異常はHPへダメージが通った時のみ、1行動で1回付与。補助行動は術式封印で阻止可能。</li><li>毎ターン敵味方が素早さの範囲内でダイスを振り、高い順に実行。行動前に倒れればスキップ。未選択の時間切れは緊急防御。</li><li>基本E100、遠征開始55、毎Tの基本回復+11。装備・遺物で毎T最大+10を加算。戦闘間で残りEは維持。集中でE18回復、即時盾は基本5＋Lv補正（4Lv上昇ごとに+1、最大14）＋防御補正（防御6ごとに+1、最大6）、合計最大25。盾性能＋は乗らない。スキル消費・現在の効果値はカードに表示。</li><li>分散攻撃は生存敵から指定数まで重複なしで各1回。ランダム連撃は命中ごとに生存敵を抽選し、同じ敵に複数ヒット可能。敵が1体なら全弾集中（撃破時点で終了）。同一敵への崩しは各技の初回のみ。会心・障壁・BREAKは命中ごとに計算し、E・弾薬・奥義ゲージは1行動分のみ。</li><li>崩しは専門技で蓄積。BREAKで次の敵行動を1回阻止、次ターン終了まで被ダメージ+25%。BREAK中も追崩しが有効。体勢耐性60%（最低8）でOVERBREAK、被ダメージ+40%と味方全員E+10・BREAKを1T延長。終了時にリセット。</li><li>即時盾はそのターン終了まで、持続盾は表示ターン終了まで。盾合計は最大HP55%まで。体勢耐性＝BREAKに必要な崩し量。持続回復はT終了時に発動。同じ術者の持続回復は更新。最終回復量を65%に調整（四捨五入、最低1）。即時回復と持続Tは変更なし。</li><li>出血・毒・炎印、衰弱・脆弱・減衰、鈍足・加速・鼓舞は段階I〜VII。詳細は状態バッジを開く。毒で受回復も低下。気絶＝次の行動を1回失う、沈黙＝次の魔法不可、麻痺＝次の攻撃不可。いずれも浄化可能、直接HPダメージ時のみ、付与後の次Tまで再付与されない。</li><li>狂化は通常13T・ボス18Tから。侵食は通常23T、ボス30T。戦闘不能で傷痕（最大4）。共有灯火で蘇生可能。</li></ul><h3>職業の戦い方</h3><ul><li>禁理の魔導士：最大HPに基づく必須代償を払い虚蝕を得る。HP不足時は使用不可、行動時に不足した場合は防御。虚蝕を使い大技を放つ。</li><li>白環の導療師：生存味方1〜3人を指定。少人数ほど1人あたり回復が多い。選択外の味方には回復しない。</li><li>血契の守護者：選んだ自分以外の味方からHPを吸収し自己持続盾化。HP40%下限・盾容量まで。吸収時は盾を消費しない。肩代わりは行動後からターン終了まで。</li><li>幽刈の死鎌士：魂片を命中・BREAK対象・撃破から集め、崩し・減衰・脆弱の強い技に消費。</li><li>災焔の爆術師：範囲命中で爆熱を獲得し、大爆発に消費。最大6。盾に吸収された命中も対象、1行動の異なる敵数のみ。</li><li>裂光の連弩士：指定した敵への連射（途中撃破で終了）、重複なしの拡散、焦点消費の収束射撃。焦点は最大5。弾薬不要。</li><li>晶環の結界師：盾を実際に付与・補強した人数に応じ晶核獲得（最大5）。補強・延長は最短残りTの既存持続盾にのみ適用。盾上限55%を維持。</li><li>蝕命の呪詛師：治癒阻害Tier毎10%（最大70%）で敵の回復・再生を減少。阻害Tierに応じて一部打撃強化。他の呪詛師とは同一効果で重複せず、高いTierを優先。</li><li>鉄掌の修羅：攻撃型タンク。防御力が多くの打撃技の基礎威力にも反映される（技ごとの上限あり）。不動の呼吸で味方を肩代わりし、範囲打撃や純崩し技を使い分ける。肩代わりの同時使用は最大割合を優先、同率なら先に行動した者。</li><li>鏡鎧の反閃騎士：敵1行動につき直接攻撃を受けると反響+1（最大6）。挑発で単体・複数攻撃の1人分を自分へ。反撃技は反響を全消費。</li><li>星譜の楽匠：共鳴譜は次の有償非奥義技、崩奏譜は次の有償崩し攻撃、強奏譜は次の有償攻撃で発動。条件外の技では消費されない。自分への付与不可、譜の重複不可。単体の崩奏譜は全体譜で上書きされない。</li><li>硝炎の砲撃士：弾薬は戦闘開始2、最大4。装填で補給し、砲撃技で消費。残弾不足は使用不可。</li><li>縛界の封術師：術式封印は障壁・回復・体勢再構築・浄化の次の1行動を阻止。特性抑制は凶暴・再生・呪いを停止し、不屈や既存障壁は維持。</li><li>装備新効果：直接被ダメ軽減（上限12%、防御後）、障壁貫通（装備等25%、技能合計60%まで）、特性持ち特効（上限25%）、高消費行動E返却（E30以上で最大5）。</li></ul><h3>状態・戦闘用語</h3><ul><li>体勢耐性：BREAKに必要な蓄積崩しの量。不屈で増加。BREAK中は追加崩しでOVERBREAKを狙える。</li><li>障壁：敵のHPより先にダメージを吸収する盾。破壊または障壁解除技まで残る。</li><li>出血：Tierごと最大HP2%、毒・炎印：Tierごと最大HP1.5%のターン終了時貫通ダメージ。敵への継続ダメージは上限あり。</li><li>毒：さらにTierごと受回復7%低下。脆弱：Tierごと被ダメージ+10%。衰弱・減衰：Tierごと与ダメージ-10%。</li><li>加速・鈍足：Tierごと次回ダイス範囲±5。鼓舞：Tierごと攻撃+4。</li><li>吸魔：Eを減少。盾剥離：攻撃前に盾の一定割合を除去。体勢再構築：蓄積崩しを最大耐性の30%分減少。浄化：弱体効果を解除。</li><li>最速：通常の素早さ順よりも先に処理。最速同士ではダイスの高い順。最遅は通常技の後、同じくダイスの高い順。一部敵は1Tに2〜3行動、それぞれ独立ダイス。</li></ul><h3>成長</h3><p>Lv80、才能10系統×12段階。才能は無料で1点ずつ返却・一括振り直し。固有奥義はLv4、ゲージ10とE28で発動（戦闘間に持ち越し、開始補正は最大2加算）。共通技6つと奥義は固定枠、職業技・習得技は別の5枠。共通技は低性能、強力な習得技は職業専用。同じ遺物は再抽選されR3まで強化。強化最大ランク15。技晶で強化、ランクを下げれば支払った技晶を全額返却。鍛晶で装備精錬。分解で支払った鍛晶を全額返却。E回復・崩し・攻撃のランク成長を強化。崩し補正は合計10まで全量、10を超えた分は2ごとに実効+1（端数切り上げ）。固定上限なし。崩し0の技には乗らない。ボスの回復技は基本回復量に自身の最大HPの5%（第二形態7%）を加算。最速→通常→最遅、同じ優先度ならダイス順。</p><p>武器・防具・装飾品各48系統。装備・才能・スキル調整は専用準備時間（60〜900秒）、全員準備完了で進行。行動時間最大600秒。報酬数と遺物の希少性は抽選。闇商人で複数購入可、各章のボス前に商人の進路が必ず出現。装備・成長の補給タブで残響片5を鍛晶または技晶4へ交換（1人1層3回）。解散投票は過半数で終了。</p><h3>職業・スキル</h3>'+rows+'<h3>共通技</h3><ul>'+COMMON.map(sk).join('')+'</ul><h3>遺物</h3><ul>'+Object.values(RELICS).map(o=>'<li><b>'+esc(o.name)+'</b> '+esc(o.description)+'</li>').join('')+'</ul><p>サーバー再起動でルーム消滅。同じタブなら再読み込みで復帰。</p>';
 }
 function statText(stats){return Object.entries(stats||{}).map(([k,v])=>(STAT_LABELS[k]||k)+' +'+v).join(' / ');}
 function gearStats(item){return Object.entries(item.effective).map(([k,v])=>(STAT_LABELS[k]||k)+' '+v+(v>(item.stats[k]||0)?' (+'+(v-item.stats[k])+')':'')).join(' / ');}
@@ -145,9 +145,10 @@ function participation(p,s){
 function targetPreview(k,id){const enemy=state.enemies.find(e=>e.id===id),breakLabel=enemy?.overbroken?'追崩し（達成済）':enemy?.broken?'追崩し':'崩し';const a=state.targetPreviews?.[k]?.[id];return a?.map(v=>{if(!v.randomKind)return '現状態で予測HPダメージ '+v.normal+' / 会心 '+v.crit+'（障壁 '+v.block+'）・'+breakLabel+' '+v.break;let t='最初の1ヒットが命中した場合：HPダメージ '+v.normal+' / 会心 '+v.crit+'（障壁 '+v.block+'）・'+breakLabel+' '+v.break;if(v.soloNormal){t+=(v.randomKind==='targetHits'?' ｜指定敵への全連射：全通常 ':' ｜単体集中：全通常 ')+v.soloNormal.damage+'（'+v.soloNormal.hits+'Hit）';if(v.soloCrit)t+=' / 全会心 '+v.soloCrit.damage+'（'+v.soloCrit.hits+'Hit）';}return t;}).join(' / ')||'';}
 function randomTargetHint(info,s){const op=info?.effects?.find(o=>['randomDistinct','randomHits'].includes(o.target));if(!op)return '';const live=s.enemies.filter(e=>e.hp>0).length;return op.target==='randomDistinct'?'生存敵'+live+'体から最大'+Math.min(live,op.count)+'体を重複なしで抽選。対象指定不要。':live===1?'生存敵1体：最大'+op.count+'連撃が集中。撃破時点で終了。':'生存敵'+live+'体から各ヒットを抽選（最大'+op.count+'回・重複あり）。対象指定不要。';}
 const labelFor=(id)=>state.players.find(p=>p.id===id)?.name||state.enemies.find(e=>e.id===id)?.name||'';
+const planTargets=plan=>plan?.targets?.length?plan.targets.map(labelFor).filter(Boolean).join('、'):plan?.target?labelFor(plan.target):'';
 function planText(p){
  if(p.hp<=0&&['combat','resolving'].includes(state.phase))return '戦闘不能';
- if(['combat','resolving'].includes(state.phase)){if(!p.plan)return state.phase==='resolving'?'処理中':'選択中（未共有）';return (p.locked?'✓ 選択完了：':'選択中：')+SKILLS[p.plan.skill].name+(p.plan.target?' → '+labelFor(p.plan.target):'');}
+ if(['combat','resolving'].includes(state.phase)){if(!p.plan)return state.phase==='resolving'?'処理中':'選択中（未共有）';return (p.locked?'✓ 選択完了：':'選択中：')+SKILLS[p.plan.skill].name+(planTargets(p.plan)?' → '+planTargets(p.plan):'');}
  if(state.phase==='lobby')return p.id===state.host?'ホスト':p.ready?'✓ 準備完了':'準備中';
  if(state.phase==='prepare')return p.choice?'✓ 準備完了':'準備中';
  if(state.phase==='result')return '遠征終了';
@@ -161,7 +162,7 @@ function renderPartyContent(){
  const c=CLASSES[p.classId],lobby=s.phase==='lobby',hp=lobby?c.hp:p.hp,maxHp=lobby?c.hp:p.maxHp;
  const incoming=s.phase==='combat'?Object.values(s.incomingByPlayer?.[p.id]||{}).reduce((n,x)=>n+x.damage,0):0;
  const roll=s.initiative?.find(o=>o.id===p.id);
- return '<article class="party-card '+participation(p,s)+' '+(p.id===s.me?'me ':'')+(p.hp===0?'down':'')+'" style="--class:'+c.color+'"><div class="party-top"><span class="classmark">'+c.mark+'</span><div class="party-name"><b>'+esc(p.name)+(p.id===s.me?' <span class="badge good">自分</span>':'')+'</b><div class="party-role">'+esc(c.name)+(lobby?'':' · Lv'+p.level)+'</div></div>'+(roll&&['combat','resolving'].includes(s.phase)?'<span class="roll-badge">'+roll.roll+'</span>':'')+'</div>'+
+ return '<article class="party-card '+participation(p,s)+' '+(p.id===s.me?'me ':'')+(p.hp===0?'down':'')+'" style="--class:'+c.color+'"><div class="party-top"><span class="classmark">'+c.mark+'</span><div class="party-name"><b>'+esc(p.name)+(p.id===s.me?' <span class="badge good">自分</span>':'')+'</b><div class="party-role">'+esc(c.name)+(p.bloodLimit?' · 背水維持ON':'')+(lobby?'':' · Lv'+p.level)+'</div></div>'+(roll&&['combat','resolving'].includes(s.phase)?'<span class="roll-badge">'+roll.roll+'</span>':'')+'</div>'+
  '<div class="meter-label"><span>HP</span><strong>'+hpLabel(hp,maxHp)+'</strong></div>'+meter(hp,maxHp)+
  (!lobby?'<div class="meter-label"><span>E</span><strong>'+p.energy+'/'+p.maxEnergy+'</strong></div>'+meter(p.energy,p.maxEnergy,'energy-bar')+resourceMarkup(p)+'<div class="party-stats"><span>攻撃 '+p.attack+'</span><span>防御 '+p.fullStats.defense+'</span>'+(incoming?'<span class="harm">予測HP被害 '+incoming+'</span>':'')+(p.wounds?'<span class="harm">傷痕 '+p.wounds+'</span>':'')+'</div>'+statuses(p):'<div class="subtle">基礎攻撃 '+c.atk+'</div>')+
  '<div class="plan-summary '+participation(p,s)+'">'+esc(planText(p))+'</div>'+
@@ -178,6 +179,12 @@ function renderMap(){
  }).join('')+'</div></div>').join('');
 }
 function renderTop(){
+ const blood=$('blood-limit'),actor=me();
+ blood.hidden=actor.classId!=='berserker'||['lobby','result'].includes(state.phase);
+ blood.disabled=state.phase==='resolving'||actor.locked;
+ blood.textContent='背水維持 '+(actor.bloodLimit?'ON':'OFF');
+ blood.setAttribute?.('aria-pressed',String(!!actor.bloodLimit));
+ blood.onclick=()=>api('bloodLimit',{seq:state.seq,enabled:!actor.bloodLimit});
  const s=state;const skip=$('skip-wait');skip.hidden=s.me!==s.host||!s.deadline||['lobby','resolving','result'].includes(s.phase);skip.onclick=()=>{if(confirm('未確定者は共有済み行動、未選択者は既定行動で進みます。待機をスキップしますか？'))api('skipWait',{seq:s.seq});};$('run-title').textContent=s.phase==='lobby'?'遠征隊ロビー':s.phase==='result'?'遠征結果':'第'+s.floor+'層 · '+ACTS[(s.act-1)%ACTS.length];
  $('roomline').textContent='ROOM '+s.id+' / '+(s.practice?'練習 · ':'')+MODES[s.mode].name+' · '+DIFFICULTY[s.difficulty].name;
  $('build-open').hidden=s.phase==='lobby';$('disband-open').hidden=['lobby','result'].includes(s.phase);$('disband-open').textContent='解散投票'+(s.disband?.votes.length?' '+s.disband.votes.length+'/'+s.disband.required:'');
@@ -191,11 +198,15 @@ function makeButton(parent,label,onClick,{cls='',disabled=false}={}){const b=doc
 function stageHead(title,description='',tag=''){return '<div class="stage-head"><div><h1>'+esc(title)+'</h1>'+(description?'<p>'+esc(description)+'</p>':'')+'</div>'+(tag?'<span class="badge warn">'+esc(tag)+'</span>':'')+'</div>';}
 function renderLobby(){
  const s=state,p=me(),stage=$('stage');
- stage.innerHTML=stageHead('職業を選ぶ','20職業の役割を自由に組み合わせよう。同職業の参加も可能。');
+ stage.innerHTML=stageHead('職業を選ぶ',Object.keys(CLASSES).length+'職業から自由に選択。同職業の参加も可能。');
+ const advice=R.compositionAdvice(s.players,s.me),byId=Object.fromEntries(advice.candidates.map(c=>[c.classId,c]));
  const grid=document.createElement('div');grid.className='class-grid';
  for(const [id,c] of Object.entries(CLASSES)){
   const card=document.createElement('article');card.className='class-card'+(p.classId===id?' active':'');card.style.setProperty('--class',c.color);
   card.innerHTML='<span class="classmark">'+c.mark+'</span><div class="role">'+esc(c.role)+'</div><h3>'+esc(c.name)+'</h3><p>'+esc(c.description)+'</p><div class="subtle">HP '+c.hp+'　攻撃 '+c.atk+'</div><div class="mini-skills">'+c.skills.map(k=>esc(SKILLS[k].name)).join(' / ')+'</div><div class="subtle">'+esc(c.passive)+'</div>'+(c.resource?'<div class="resource-info">'+esc(c.resource.name)+'：'+esc(c.resource.description)+'</div>':'')+'<div class="ultimate-preview">固有奥義：'+esc(SKILLS[c.ultimate].name)+'</div>';
+  const match=byId[id],pairLines=match.pairs.map(v=>'<li><strong>'+esc(s.players.find(q=>q.id===v.playerId)?.name||'')+'（'+esc(CLASSES[v.classId].name)+'）</strong>：'+esc(v.text)+'</li>').join('');
+  const fit=document.createElement('div');fit.className='class-fit';
+  fit.innerHTML=(match.missing?'<span class="badge good">役割を補完：'+esc(R.ROLE_NAMES[match.role])+'</span>':'')+(advice.candidates.slice(0,3).some(x=>x.classId===id)?'<span class="badge rare">おすすめ</span>':'')+(pairLines?'<details data-detail-key="'+esc(detailKey('compat',id))+'"><summary>相性の良い仲間 '+match.pairs.length+'人</summary><ul>'+pairLines+'</ul></details>':'<span class="subtle">特殊な相性なし</span>');card.append(fit);
   makeButton(card,p.classId===id?'選択中':'この職業を選ぶ',()=>api('class',{classId:id}),{disabled:p.classId===id,cls:p.classId===id?'primary':''});grid.append(card);
  }
  const foot=document.createElement('div');foot.className='stage-footer';
@@ -206,7 +217,15 @@ function renderLobby(){
   const ready=(s.practice||s.players.length>=2)&&s.players.every(x=>x.id===s.host||x.ready);
   makeButton(foot,ready?'遠征開始':'仲間の準備を待つ',()=>api('start',{difficulty:config.difficulty,mode:config.mode,seconds:+config.seconds,prepSeconds:+config.prepSeconds,stepSeconds:+config.stepSeconds}),{cls:'primary',disabled:!ready});
  }else makeButton(foot,p.ready?'準備を解除':'準備完了',()=>api('ready'),{cls:'primary'});
- makeButton(foot,'退出',()=>api('leave'),{cls:'ghost'});stage.append(foot);stage.append(grid);
+ makeButton(foot,'退出',()=>api('leave'),{cls:'ghost'});stage.append(foot);
+ const recommendations=document.createElement('section');recommendations.className='composition-panel';
+ const actual=Object.fromEntries(Object.keys(R.ROLE_NAMES).map(k=>[k,s.players.filter(q=>R.CLASS_ROLES[q.classId]===k).length]));
+ recommendations.innerHTML='<h3>現在の編成とおすすめ</h3><div class="composition-roles">'+Object.entries(R.ROLE_NAMES).map(([k,name])=>'<span class="role-chip '+(advice.need[k]&&actual[k]<advice.need[k]?'missing-role':'')+'">'+esc(name)+' <b>'+actual[k]+'</b>'+(advice.need[k]?' / 目安 '+advice.need[k]:'')+'</span>').join('')+'</div><p class="subtle">自分以外の現在の選択から、役割の不足と連携の相性を評価（目安・制限なし）。</p>';
+ const top=document.createElement('div');top.className='composition-recommendations';
+ for(const item of advice.candidates.slice(0,3)){const c=CLASSES[item.classId],box=document.createElement('article');box.className='recommendation-card';box.style.setProperty('--class',c.color);
+  box.innerHTML='<strong>'+esc(c.name)+'</strong><small>'+esc(R.ROLE_NAMES[item.role])+(item.missing?' · 役割補完':'')+'</small><p>'+esc(item.reason)+'</p>'+(item.pairs.length?'<ul>'+item.pairs.slice(0,2).map(v=>'<li>'+esc(s.players.find(q=>q.id===v.playerId)?.name||'')+'：'+esc(v.text)+'</li>').join('')+'</ul>':'');
+  makeButton(box,p.classId===item.classId?'選択中':'選択する',()=>api('class',{classId:item.classId}),{disabled:p.classId===item.classId,cls:p.classId===item.classId?'primary':'ghost'});top.append(box);}
+ recommendations.append(top);stage.append(recommendations);stage.append(grid);
 }
 function intentMarkup(e,action=null){
  if(e.hp<=0)return '<div class="intent barrier"><strong>撃破済み</strong>行動しない</div>';if(action?.done)return '<div class="intent barrier"><strong>処理済み：'+esc(action.intent.label)+'</strong></div>';if(action)e={...e,...action};
@@ -232,7 +251,7 @@ function planOverview(s){return '<details class="plan-overview" data-detail-key=
 function renderCombat(){preserveView($('stage'),roomScope()+':'+state.phase+':'+state.seq,renderCombatContent);}
 function renderCombatContent(){
  const s=state,p=me(),stage=$('stage');
- if(draft.seq!==s.seq){draft={seq:s.seq,skill:p.plan?.skill||null,target:p.plan?.target||null};}
+ if(draft.seq!==s.seq){draft={seq:s.seq,skill:p.plan?.skill||null,target:p.plan?.target||null,targets:[...(p.plan?.targets||[])]};}
  stage.innerHTML=stageHead(s.node.name,s.phase==='resolving'?'全員の行動を順番に処理しています。':'敵の各行動の予兆とダイスを確認。最速 → 通常 → 最遅の順で処理。','TURN '+s.turn);
  const body=document.createElement('div');body.className='combat-layout'+(s.phase==='resolving'?' playback-layout':'');
  const tactics=document.createElement('div');tactics.className='combat-tactics';tactics.setAttribute?.('data-scroll-key','tactics');
@@ -244,7 +263,7 @@ function renderCombatContent(){
  const grid=document.createElement('div');grid.className='enemy-grid'+(s.enemies.length>=4?' crowded':'');
  for(const e of s.enemies){const card=document.createElement('article');card.className='enemy-card '+(e.boss?'boss ':'')+(e.hp===0?'dead ':'')+(draft.target===e.id?'targeted':'');
   card.innerHTML='<div class="enemy-top"><span class="enemy-mark">'+ENEMIES[e.type].mark+'</span><div><h3>'+esc(e.name)+'</h3><small>'+esc((e.boss?'封印ボス・形態 '+e.phase:e.elite?'精鋭':'魔物')+' · '+(e.actions?.length||1)+'回行動')+'</small></div></div>'+
-  '<div class="meter-label"><span>HP</span><strong>'+hpLabel(e.hp,e.maxHp)+'</strong></div>'+meter(e.hp,e.maxHp,'enemy-hp')+'<div class="meter-label"><span title="満タンでBREAK。体勢耐性はBREAKに必要な量。">体勢崩し / 耐性</span><strong>'+e.poise+' / '+e.maxPoise+'</strong></div>'+meter(e.poise,e.maxPoise,'poise')+(e.broken?'<div class="meter-label overbreak"><span>OVERBREAK'+(e.overbroken?' 達成':'')+'</span><strong>'+(e.overbreak||0)+' / '+e.overbreakTarget+'</strong></div>'+meter(e.overbreak||0,e.overbreakTarget,'poise overbreak-bar')+'<small class="subtle">達成：被ダメ+40%・味方全員E+5（1回）</small>':'')+
+  '<div class="meter-label"><span>HP</span><strong>'+hpLabel(e.hp,e.maxHp)+'</strong></div>'+meter(e.hp,e.maxHp,'enemy-hp')+'<div class="meter-label"><span title="満タンでBREAK。体勢耐性はBREAKに必要な量。">体勢崩し / 耐性</span><strong>'+e.poise+' / '+e.maxPoise+'</strong></div>'+meter(e.poise,e.maxPoise,'poise')+(e.broken?'<div class="meter-label overbreak"><span>OVERBREAK'+(e.overbroken?' 達成':'')+'</span><strong>'+(e.overbreak||0)+' / '+e.overbreakTarget+'</strong></div>'+meter(e.overbreak||0,e.overbreakTarget,'poise overbreak-bar')+'<small class="subtle">達成：被ダメ+40%・味方全員E+10・BREAKを1T延長（1回）</small>':'')+
   '<div class="status-row">'+statuses(e)+'</div>'+(e.affixDetails||[]).map(a=>'<details class="affix" data-detail-key="'+esc(detailKey('affix',state.floor+':'+e.id+':'+a.id))+'"><summary>'+esc(a.name)+' '+roman(a.tier)+'</summary><p>'+esc(a.description)+'</p></details>').join('')+(e.actions?.length?e.actions.map(a=>'<div class="intent-action"><div class="intent-action-head"><b>行動 '+(a.actionIndex+1)+'</b><span>'+esc(priorityText(a.intent.priority)||'通常')+' / ダイス '+(s.initiative.find(i=>i.actionId===a.actionId)?.roll??'—')+'</span></div>'+intentMarkup(e,a)+'</div>').join(''):intentMarkup(e));grid.append(card);
  }
  tactics.append(grid);
@@ -260,39 +279,53 @@ function renderCombatContent(){
  const skills=document.createElement('div');skills.className='skill-grid';
  if(!keys.length){const n=document.createElement('p');n.className='subtle';n.textContent=title.startsWith('固有')?'Lv4で固有奥義が解放されます。':'装着したスキルはありません。';skills.append(n);}
  for(const k of keys){
-  const info=SKILLS[k],btn=document.createElement('button'),disabled=p.locked||!!R.skillBlock(p,k)||!p.availableSkills.includes(k)||(info.ultimate&&p.charge<ULT_CHARGE)||p.energy<info.cost||!hasSkillResource(p,info)||p.cooldowns[k]>0||(info.target==='down'&&(!s.embers||!s.players.some(x=>x.hp===0)));
-  btn.type='button';btn.className='skill'+(info.ultimate?' ultimate-skill':'')+(draft.skill===k?' selected':'');btn.disabled=disabled;btn.title=R.skillBlock(p,k)||(!hasSkillResource(p,info)?(R.resourceForSkill(info)?.name||'専用資源')+'不足':'');btn.innerHTML='<span class="skill-top"><strong>'+esc(info.name)+(p.skillRanks[k]?' Lv'+p.skillRanks[k]:'')+'</strong><span class="skill-cost">E '+info.cost+resourceCostText(info)+'</span></span><small>'+esc(info.tag)+(info.priority?' · '+priorityText(info.priority):'')+' · '+skillTypes(info)+'</small>'+previewHtml(k)+(info.ultimate?(p.level<4?'<span class="cooldown">Lv4で解放</span>':'<span class="ultimate-preview">奥義 '+p.charge+'/'+ULT_CHARGE+'</span>'):'')+(p.cooldowns[k]?'<span class="cooldown">再使用まで '+p.cooldowns[k]+'T</span>':info.cd?'<span class="subtle">CD '+info.cd+'T</span>':'');
-  btn.onclick=()=>{draft.skill=k;const targets=targetList(info);draft.target=targets.length===1?targets[0].id:null;renderCombat();};skills.append(btn);
+  const info=SKILLS[k],btn=document.createElement('button'),disabled=p.locked||!!R.skillBlock(p,k)||!p.availableSkills.includes(k)||(info.ultimate&&p.charge<ULT_CHARGE)||p.energy<info.cost||p.hp<=R.hpPrice(p,info)||(info.target==='selected'&&!targetList(info).length)||!hasSkillResource(p,info)||p.cooldowns[k]>0||(info.target==='down'&&(!s.embers||!s.players.some(x=>x.hp===0)));
+  btn.type='button';btn.className='skill'+(info.ultimate?' ultimate-skill':'')+(draft.skill===k?' selected':'');btn.disabled=disabled;btn.title=R.skillBlock(p,k)||(p.hp<=R.hpPrice(p,info)?'代償HP不足':'')||(!hasSkillResource(p,info)?(R.resourceForSkill(info)?.name||'専用資源')+'不足':'');btn.innerHTML='<span class="skill-top"><strong>'+esc(info.name)+(p.skillRanks[k]?' Lv'+p.skillRanks[k]:'')+'</strong><span class="skill-cost">E '+info.cost+resourceCostText(info)+'</span></span><small>'+esc(info.tag)+(info.priority?' · '+priorityText(info.priority):'')+' · '+skillTypes(info)+'</small>'+previewHtml(k)+(info.ultimate?(p.level<4?'<span class="cooldown">Lv4で解放</span>':'<span class="ultimate-preview">奥義 '+p.charge+'/'+ULT_CHARGE+'</span>'):'')+(p.cooldowns[k]?'<span class="cooldown">再使用まで '+p.cooldowns[k]+'T</span>':info.cd?'<span class="subtle">CD '+info.cd+'T</span>':'');
+  btn.onclick=()=>{draft.skill=k;const targets=targetList(info);draft.targets=info.target==='selected'&&targets.length===1?[targets[0].id]:[];draft.target=info.target!=='selected'&&targets.length===1?targets[0].id:null;renderCombat();};skills.append(btn);
  }
  group.append(skills);}
  const controlsPane=document.createElement('div');controlsPane.className='combat-controls';actionsPane.append(controlsPane);
  const info=draft.skill?SKILLS[draft.skill]:null;
- const validTargets=info?targetList(info):[];
+ const validTargets=info?targetList(info):[],multi=info?.target==='selected';
+ if(multi)draft.targets=(draft.targets||[]).filter(id=>validTargets.some(t=>t.id===id)).slice(0,info.maxTargets);
+ const chosen=multi?draft.targets:[],chosenName=multi?chosen.map(labelFor).join('、'):draft.target?labelFor(draft.target):'';
  if(info&&validTargets.length){
-  const targetPanel=document.createElement('div');targetPanel.className='target-panel';targetPanel.innerHTML='<h3>対象を選ぶ</h3>';
-  const list=document.createElement('div');list.className='targets';list.setAttribute?.('data-scroll-key','targets');for(const t of validTargets)makeButton(list,t.name+' '+('maxHp'in t?'('+hpLabel(t.hp,t.maxHp)+')':'')+(info.target==='enemy'?' · '+targetPreview(draft.skill,t.id):''),()=>{draft.target=t.id;renderCombat();},{cls:'target-btn'+(draft.target===t.id?' selected':''),disabled:p.locked});
+  const targetPanel=document.createElement('div');targetPanel.className='target-panel';targetPanel.innerHTML='<h3>'+(multi?'対象を選ぶ（'+chosen.length+' / 最大'+info.maxTargets+'人）':'対象を選ぶ')+'</h3>'+(multi?'<p class="subtle">'+(info.otherOnly?'自分以外。吸収はHP40%下限、盾容量まで。選択順に吸収。':'1〜'+info.maxTargets+'人を自由に選択。再クリックで解除。')+'</p>':'');
+  const list=document.createElement('div');list.className='targets';list.setAttribute?.('data-scroll-key','targets');for(const t of validTargets){const picked=multi?chosen.includes(t.id):draft.target===t.id;makeButton(list,(multi&&picked?'✓ '+(chosen.indexOf(t.id)+1)+'. ':'')+t.name+' '+('maxHp'in t?'('+hpLabel(t.hp,t.maxHp)+')':'')+(info.target==='enemy'?' · '+targetPreview(draft.skill,t.id):''),()=>{if(multi){if(chosen.includes(t.id))draft.targets=chosen.filter(id=>id!==t.id);else if(chosen.length<info.maxTargets)draft.targets=[...chosen,t.id];}else draft.target=t.id;renderCombat();},{cls:'target-btn'+(picked?' selected':''),disabled:p.locked||(multi&&!picked&&chosen.length>=info.maxTargets)});}
   targetPanel.append(list);controlsPane.append(targetPanel);
  }
  const planBox=document.createElement('div');planBox.className='plan-panel'+(p.locked?' locked':'');
  const targetRequired=info&&['enemy','ally','down'].includes(info.target);
- const valid=!!info&&!R.skillBlock(p,draft.skill)&&p.availableSkills.includes(draft.skill)&&(!info.ultimate||p.charge>=ULT_CHARGE)&&(!targetRequired||validTargets.some(t=>t.id===draft.target))&&(p.energy>=info.cost)&&hasSkillResource(p,info)&&!(p.cooldowns[draft.skill]>0);
- const matches=!!p.plan&&p.plan.skill===draft.skill&&(p.plan.target||null)===(draft.target||null);
- planBox.innerHTML='<h3>'+esc(p.locked?'✓ 行動確定済み':info?info.name:'行動を選択してください')+(draft.target?' → '+esc(labelFor(draft.target)):'')+'</h3>'+
- (draft.skill?'<div class="selected-preview" data-scroll-key="selected-preview">'+previewHtml(draft.skill)+(draft.target?'<p>'+esc(targetPreview(draft.skill,draft.target))+'</p>':['allEnemies','randomDistinct','randomHits'].includes(info?.target)?((randomTargetHint(info,s)?'<p class="random-target-hint">'+esc(randomTargetHint(info,s))+' 予測は現在の状態を基準にしており、以降のヒットや味方の行動で変動します。</p>':'')+s.enemies.filter(e=>e.hp>0).map(e=>'<p>'+esc(e.name)+'：'+esc(targetPreview(draft.skill,e.id))+'</p>').join('')):'')+'</div>':'')+'<p>'+esc(p.locked?'ほかの仲間を待機中。全員の確定前なら解除可能。':p.plan?(matches?'予定は味方に共有済み。':'共有中：'+SKILLS[p.plan.skill].name+(p.plan.target?' → '+labelFor(p.plan.target):'')+'（選択中の内容は未共有）'):'予定を共有すると、仲間があなたの選んだ行動を確認できます。')+'</p>';
+ const valid=!!info&&p.hp>R.hpPrice(p,info)&&(!multi||chosen.length>=1&&chosen.length<=info.maxTargets)&&!R.skillBlock(p,draft.skill)&&p.availableSkills.includes(draft.skill)&&(!info.ultimate||p.charge>=ULT_CHARGE)&&(!targetRequired||validTargets.some(t=>t.id===draft.target))&&(p.energy>=info.cost)&&hasSkillResource(p,info)&&!(p.cooldowns[draft.skill]>0);
+ const matches=!!p.plan&&p.plan.skill===draft.skill&&(p.plan.target||null)===(draft.target||null)&&JSON.stringify(p.plan.targets||[])===JSON.stringify(multi?chosen:[]);
+ planBox.innerHTML='<h3>'+esc(p.locked?'✓ 行動確定済み':info?info.name:'行動を選択してください')+(chosenName?' → '+esc(chosenName):'')+'</h3>'+
+ (draft.skill?'<div class="selected-preview" data-scroll-key="selected-preview">'+previewHtml(draft.skill)+(multi?selectedPreview(info,p,chosen):draft.target?'<p>'+esc(targetPreview(draft.skill,draft.target))+'</p>':['allEnemies','randomDistinct','randomHits'].includes(info?.target)?((randomTargetHint(info,s)?'<p class="random-target-hint">'+esc(randomTargetHint(info,s))+' 予測は現在の状態を基準にしており、以降のヒットや味方の行動で変動します。</p>':'')+s.enemies.filter(e=>e.hp>0).map(e=>'<p>'+esc(e.name)+'：'+esc(targetPreview(draft.skill,e.id))+'</p>').join('')):'')+'</div>':'')+'<p>'+esc(p.locked?'ほかの仲間を待機中。全員の確定前なら解除可能。':p.plan?(matches?'予定は味方に共有済み。':'共有中：'+SKILLS[p.plan.skill].name+(planTargets(p.plan)?' → '+planTargets(p.plan):'')+'（選択中の内容は未共有）'):'予定を共有すると、仲間があなたの選んだ行動を確認できます。')+'</p>';
  const actions=document.createElement('div');actions.className='plan-actions';
  if(p.locked)makeButton(actions,'確定を解除',()=>api('lock',{seq:s.seq,value:false}),{cls:'ghost'});
  else{
-  makeButton(actions,matches?'予定共有済み':'予定を共有',()=>api('plan',{seq:s.seq,plan:{skill:draft.skill,target:draft.target}}),{disabled:!valid||matches,cls:'ghost'});
+  makeButton(actions,matches?'予定共有済み':'予定を共有',()=>api('plan',{seq:s.seq,plan:{skill:draft.skill,target:draft.target,...(multi?{targets:[...chosen]}:{})}}),{disabled:!valid||matches,cls:'ghost'});
   makeButton(actions,'行動確定',async()=>{
-   const seq=s.seq,plan={skill:draft.skill,target:draft.target};
+   const seq=s.seq,plan={skill:draft.skill,target:draft.target,...(multi?{targets:[...chosen]}:{})};
    if(!matches&&!await api('plan',{seq,plan}))return;
    if(state?.seq===seq)await api('lock',{seq,value:true});
   },{cls:'primary',disabled:!valid});
  }
  planBox.append(actions);controlsPane.append(planBox);
 }
+function selectedPreview(info,p,chosen){
+ if(!chosen.length)return '<p class="subtle">対象を選択すると個別予測が表示されます。</p>';
+ const a=chosen.map(id=>state.players.find(q=>q.id===id)),lines=[];
+ for(const [i,op] of info.effects.entries()){
+  const metrics=state.skillPreviews[draft.skill]?.[i]?.metrics||{};
+  if(op.type==='drainBarrier'){const f=R.drainForecast(p,a,op,p.skillRanks[draft.skill]||1);lines.push(...f.donors.map(d=>labelFor(d.id)+'：HP −'+d.amount), '自身の持続盾 +'+f.shield+'（合計吸収 '+f.total+'）');}
+  if(op.type==='heal'&&op.values){const n=metrics['heal'+chosen.length];if(n!=null)lines.push(...a.map(q=>q.name+'：HP 最大 +'+n+'（不足 '+(q.maxHp-q.hp)+'）'));}
+  if(op.type==='hot'&&op.values){const n=metrics['hot'+chosen.length];if(n!=null)lines.push('選択した各味方：持続回復 '+n+'/T');}
+ }
+ return '<div class="selected-detail">'+lines.map(t=>'<p>'+esc(t)+'</p>').join('')+'<small>現在のHP・盾を基準とする予測。先行行動・回復阻害・背水維持などで変動。</small></div>';
+}
 function targetList(info){
  if(info.target==='enemy')return state.enemies.filter(e=>e.hp>0);
+ if(info.target==='selected')return state.players.filter(q=>q.hp>0&&(!info.otherOnly||q.id!==state.me));
  if(info.target==='ally')return state.players.filter(p=>p.hp>0&&(!info.effects.some(o=>o.type==='score')||p.id!==state.me));
  if(info.target==='down')return state.players.filter(p=>p.hp===0);
  return [];

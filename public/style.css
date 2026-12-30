@@ -267,3 +267,36 @@ dialog{color:var(--ink);background:#142132;border:1px solid #526b7f;border-radiu
 .combat-skill-group+.combat-skill-group{margin-top:9px}
 .combat-skill-group .section-small{margin-top:0}
 .combat-skills .skill{min-height:80px}
+
+.chat-dock{top:auto}
+#blood-limit[aria-pressed="true"]{background:#573044;color:#ffd6df}
+@media(min-width:1050px) and (min-height:580px){
+ .activity-column{padding-bottom:0;gap:6px}
+ .activity-column .chat-dock{position:static;inset:auto;width:100%;align-self:stretch;min-height:0}
+ .activity-column .chat-toggle{width:100%}
+ .activity-column .chat-panel{padding:8px;max-height:42dvh;overflow:auto}
+ .activity-column .chat-panel .chat{height:clamp(65px,12vh,145px)}
+}
+
+/* v4.8.0 — current party composition and explicit multi-ally selection */
+.composition-panel{margin:12px 0 16px;padding:12px;border:1px solid #3b5368;border-radius:12px;background:#142330;}
+.composition-panel h3{margin:0 0 9px;font-size:16px;color:var(--teal)}
+.composition-roles{display:flex;flex-wrap:wrap;gap:6px}
+.role-chip{padding:5px 8px;border-radius:6px;background:#203448;border:1px solid #40576b;font-size:12px}
+.role-chip.missing-role{background:#453727;border-color:#96784a;color:#f0ca8b}
+.composition-recommendations{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.recommendation-card{display:flex;flex-direction:column;gap:4px;padding:10px;background:#1c2a3a;border:1px solid #39536b;border-left:3px solid var(--class);border-radius:8px;min-width:0}
+.recommendation-card strong{font-size:14px;color:var(--class)}
+.recommendation-card small,.recommendation-card p,.recommendation-card li{font-size:11px;line-height:1.4}
+.recommendation-card p,.recommendation-card ul{margin:2px 0}
+.recommendation-card ul,.class-fit ul{padding-left:16px}
+.recommendation-card button{margin-top:auto}
+.class-fit{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:6px;font-size:11px}
+.class-fit details{width:100%;padding:4px 6px;background:#142130;border-radius:5px}
+.class-fit li{margin:4px 0}
+.selected-detail{padding:7px;background:#17313a;border:1px solid #3d7777;border-radius:7px;margin-top:6px}
+.selected-detail p{margin:3px 0;font-size:12px}
+.selected-detail small{color:var(--muted)}
+.resource-meter.void .resource-pips span.filled{background:#b58ae5;border-color:#c8a4f8}
+.resource-meter.souls .resource-pips span.filled{background:#adb4dc;border-color:#d6dbf7}
+@media(max-width:800px){.composition-recommendations{grid-template-columns:1fr}.recommendation-card{padding:8px}}

@@ -4,7 +4,7 @@
 <title>ABYSSWARD — 終淵の灯</title><link rel="stylesheet" href="/style.css"></head>
 <body>
 <header class="topbar">
-  <a class="brand" href="/" aria-label="ABYSSWARD ホーム"><span class="sigil">✦</span><span>ABYSSWARD <small>終淵の灯 · v4.6.1</small></span></a>
+  <a class="brand" href="/" aria-label="ABYSSWARD ホーム"><span class="sigil">✦</span><span>ABYSSWARD <small>終淵の灯 · v4.8.0</small></span></a>
   <div class="top-actions"><span id="connection" class="connection">待機中</span><button id="turn-sound" type="button" class="ghost" aria-pressed="true" title="行動選択が始まると通知音が鳴ります。ブラウザーの仕様により最初に画面操作が必要です。">通知音 ON</button><button id="help" class="ghost">冒険者の手引き</button></div>
 </header>
 <div id="error" class="error" role="alert" hidden></div>
@@ -27,7 +27,7 @@
   <div class="runbar panel">
    <div><div id="run-title" class="run-title"></div><div id="roomline" class="subtle"></div></div>
    <div id="run-info" class="run-info"></div>
-   <div class="run-buttons"><button id="build-open" class="primary">装備・成長</button><button id="copy" class="ghost">IDをコピー</button><button id="skip-wait" class="ghost" hidden>待機スキップ</button><button id="disband-open" class="ghost danger-button" hidden>解散投票</button></div>
+   <div class="run-buttons"><button id="blood-limit" class="ghost" hidden title="戦闘中のHP回復を最大HPの50%までに制限。浄化・盾は有効。">背水維持 OFF</button><button id="build-open" class="primary">装備・成長</button><button id="copy" class="ghost">IDをコピー</button><button id="skip-wait" class="ghost" hidden>待機スキップ</button><button id="disband-open" class="ghost danger-button" hidden>解散投票</button></div>
   </div>
   <div id="map" class="map panel" hidden></div>
   <div class="game-grid">
@@ -35,13 +35,13 @@
    <section id="stage" class="stage panel" aria-live="polite"></section>
    <aside class="activity-column">
     <section class="panel activity"><div class="panel-heading"><h2>記録</h2><div class="log-tabs"><button id="log-battle" class="primary">戦闘</button><button id="log-explore" class="ghost">探索・成長</button></div></div><div id="log" class="log" aria-live="polite"></div></section>
-   </aside>
    <aside id="chat-dock" class="chat-dock">
     <button type="button" id="chat-toggle" class="primary chat-toggle" aria-controls="chat-panel" aria-expanded="false">作戦会議</button>
     <section id="chat-panel" class="panel activity chat-panel" hidden><div class="panel-heading"><h2>作戦会議</h2><button id="chat-close" type="button" class="ghost">閉じる</button></div><div id="chat" class="chat" aria-live="polite"></div>
      <div id="quick-chat" class="quick-chat"><button type="button" data-chat="崩しを合わせよう！">崩し</button><button type="button" data-chat="防御・シールドをお願い！">防御</button><button type="button" data-chat="回復をお願い！">回復</button><button type="button" data-chat="攻撃を集中しよう！">集中</button></div>
      <form id="chat-form"><input id="chat-input" maxlength="160" placeholder="作戦を伝える" aria-label="メッセージ"><button type="submit" class="primary">送信</button></form>
     </section>
+   </aside>
    </aside>
   </div>
  </section>
@@ -50,5 +50,5 @@
 <dialog id="guide"><div class="dialog-top"><h2>冒険者の手引き</h2><button id="close-guide" class="ghost">閉じる</button></div><div id="guide-content"></div></dialog>
 <dialog id="build-dialog"><div class="dialog-top"><h2>冒険者の装備・成長</h2><button id="close-build" class="ghost">閉じる</button></div><div class="build-tabs" id="build-tabs"></div><div id="build-content"></div></dialog>
 <script src="/expansion.js"></script><script src="/rebalance.js"></script><script src="/v4.js"></script>
-<script src="/v41.js"></script><script src="/v42.js"></script><script src="/v43.js"></script><script src="/v44.js"></script><script src="/v45.js"></script><script src="/v46.js"></script><script src="/rules.js"></script><script src="/client.js"></script>
+<script src="/v41.js"></script><script src="/v42.js"></script><script src="/v43.js"></script><script src="/v44.js"></script><script src="/v45.js"></script><script src="/v46.js"></script><script src="/v48.js"></script><script src="/rules.js"></script><script src="/client.js"></script>
 </body></html>

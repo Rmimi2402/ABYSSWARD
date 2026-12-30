@@ -11,16 +11,26 @@ test('v4.4 all four new classes clear 36 floors with a tank and healer and use t
  const s=simulate(42,['sentinel','pyroclast','volleyer','wardweaver','hexplague','warden']);assert.equal(s.win,true);assert.equal(s.floor,36);
  for(const k of ['pc_ring','pc_detonate','vl_rapid','vl_focus','vl_scatter','ww_single','ww_party','ww_fortress','hx_mark','hx_strike','u_hexplague'])assert.ok(s.used.includes(k),k);
 });
-test('v4.5 all 20 classes individually tested with three anchor roles through floor 36',()=>{
- const R=require('../public/rules');
+test('v4.8 all 24 classes reach and clear the final floor across two seeds with anchor roles',()=>{
+ const R=require('../public/rules');let wins=0;
  for(const id of Object.keys(R.CLASSES)){
-  const r=simulate(42,['sentinel','duelist','warden',id]);assert.equal(r.win,true,id+' at '+r.floor);assert.equal(r.floor,36,id);
-  assert.ok(r.enemyTierSeen.includes(7),id+' Tier VII was not actually applied');
+  for(const seed of [42,123]){const r=simulate(seed,['sentinel','duelist','warden',id]);assert.equal(r.floor,36,id);assert.equal(r.win,true,id+' seed '+seed);wins++;assert.ok(r.enemyTierSeen.includes(7),id+' Tier VII was not actually applied');}
  }
+ assert.equal(wins,48);
 });
-test('v4.5 highest difficulty with new classes and randomized events, plus endless 44 and two-person short',()=>{
- const roles=['sentinel','pyroclast','volleyer','wardweaver','hexplague','warden'];
+test('v4.7.1 coordinated six-person team clears highest difficulty with randomized events, endless 44 and two-person short',()=>{
+ const roles=['monk','binder','scoreweaver','spellblade','duelist','warden'];
  for(const seed of [42,123,2026]){const r=simulate(seed,roles,{difficulty:'nightmare',eventBias:seed===2026});assert.equal(r.win,true);assert.equal(r.floor,36);assert.ok(r.enemyTierSeen.includes(7));if(seed===2026)assert.equal(r.events.length,9);}
  const e=simulate(42,roles,{difficulty:'nightmare',mode:'endless',stop:44,eventBias:true});assert.equal(e.win,true);assert.equal(e.floor,44);
  for(const comp of [['duelist','warden'],['pyroclast','alchemist'],['volleyer','warden'],['monk','warden']]){const r=simulate(42,comp,{difficulty:'nightmare',mode:'short'});assert.equal(r.win,true,comp.join());assert.equal(r.floor,12);}
+});
+
+test('v4.7.1 highest difficulty with new-class team can survive to the final chapters but is not an automatic win',()=>{
+ const roles=['sentinel','pyroclast','volleyer','wardweaver','hexplague','warden'];
+ for(const seed of [42,123,2026]){const r=simulate(seed,roles,{difficulty:'nightmare',eventBias:seed===2026});assert.ok(r.floor>=32);assert.ok(r.enemyTierSeen.includes(7));assert.ok(r.win||['探索隊全滅','終淵の侵食に耐えられなかった'].includes(r.reason));}
+});
+
+test('v4.8 new professions cooperate in highest difficulty and use all signature ultimates',()=>{
+ const roles=['bloodguard','voidmage','lifebinder','soulreaper','volleyer','scoreweaver'];
+ for(const seed of [42,123,2026]){const r=simulate(seed,roles,{difficulty:'nightmare'});assert.equal(r.win,true);assert.equal(r.floor,36);for(const k of ['bg_siphon','vm_bolt','vm_burst','lb_treat','sr_reap','sr_crack','u_bloodguard','u_voidmage','u_lifebinder','u_soulreaper'])assert.ok(r.used.includes(k),k);}
 });

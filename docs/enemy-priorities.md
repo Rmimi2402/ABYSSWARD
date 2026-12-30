@@ -96,3 +96,7 @@
 | 極限収束弩 | 裂光の連弩士 | [スキル詳細](classes/volleyer.md#skill-vl_overdraw) |
 | 重晶の聖壁 | 晶環の結界師 | [スキル詳細](classes/wardweaver.md#skill-ww_layer) |
 | 枯命の乱華 | 蝕命の呪詛師 | [スキル詳細](classes/hexplague.md#skill-hx_fester) |
+| 絶理の穿孔 | 禁理の魔導士 | [スキル詳細](classes/voidmage.md#skill-vm_rupture) |
+| 禁理・終極虚星 | 禁理の魔導士 | [スキル詳細](classes/voidmage.md#skill-u_voidmage) |
+| 三環の祝祷 | 白環の導療師 | [スキル詳細](classes/lifebinder.md#skill-lb_tri) |
+| 冥断の収穫 | 幽刈の死鎌士 | [スキル詳細](classes/soulreaper.md#skill-sr_execute) |

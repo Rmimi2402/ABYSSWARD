@@ -12,7 +12,7 @@ class El {
 function client(overrides={}){
  const els={},document={getElementById:id=>els[id]??=new El(),createElement:tag=>new El(tag)},ctx=vm.createContext({document,setInterval(){},setTimeout(){},console,sessionStorage:{getItem(){return null;},setItem(){},removeItem(){}},...overrides});
  const run=code=>vm.runInContext(code,ctx);
- for(const f of ['expansion.js','rebalance.js','v4.js','v41.js','v42.js','v43.js','v44.js','v45.js','v46.js','rules.js','client.js'])run(fs.readFileSync(path.join(__dirname,'../public',f),'utf8'));
+ for(const f of ['expansion.js','rebalance.js','v4.js','v41.js','v42.js','v43.js','v44.js','v45.js','v46.js','v48.js','rules.js','client.js'])run(fs.readFileSync(path.join(__dirname,'../public',f),'utf8'));
  return {els,run,load:s=>run('state=JSON.parse('+JSON.stringify(JSON.stringify(s))+');render();')};
 }
 const all=e=>[e,...e.children.flatMap(all)];
@@ -205,4 +205,17 @@ test('v4.6.1 notification is once per selectable turn, respects audio unlock and
  c.els['turn-sound'].onclick();assert.equal(stored['abyssward.turnSound'],'on');view.turn++;view.seq++;view.players[0].hp=0;c.load(view);assert.equal(cues,2);
  view.turn++;view.seq++;view.players[0].hp=1;c.load(view);assert.equal(cues,3);
  view.phase='resolving';view.seq++;view.resolution={index:0,total:1,lines:[]};c.load(view);assert.equal(cues,3);
+});
+
+test('v4.8 selected target controls persist across polls and share exactly chosen IDs; lobby recommendations update',async()=>{
+ const r=G.room('123456',G.player('A','lifebinder'),false),a=r.players[0];for(const [name,id] of [['B','berserker'],['C','bloodguard'],['D','voidmage']]){const p=G.player(name,id);p.ready=true;r.players.push(p);}
+ const c=client();c.load(G.view(r,a));const list=()=>all(c.els.stage);assert.equal(list().filter(e=>e.className.includes('class-card')).length,24);assert.ok(list().some(e=>e.className==='composition-panel'&&e.innerHTML.includes('現在の編成とおすすめ')));assert.ok(list().some(e=>e.className==='class-fit'&&e.innerHTML.includes('背水状態を維持')));
+ r.players[1].classId='warden';c.load(G.view(r,a));assert.ok(!list().some(e=>e.className==='class-fit'&&e.innerHTML.includes('背水状態を維持')));
+ G.start(r,{seed:42});G.enter(r,{id:'f',kind:'battle',name:'試験戦',types:['brute']});a.energy=a.maxEnergy;c.load(G.view(r,a));c.run("const calls=[];api=async(action,extra)=>{calls.push({action,extra});return true;};");
+ list().find(e=>e.className.startsWith('skill')&&e.innerHTML.includes('白環の選癒')).onclick();
+ const targets=()=>list().filter(e=>e.className.startsWith('target-btn'));assert.equal(targets().length,4);
+ targets()[1].onclick();targets()[2].onclick();targets()[3].onclick();assert.ok(targets()[0].disabled);assert.ok(list().some(e=>e.innerHTML.includes('3 / 最大3人')));
+ targets()[2].onclick();assert.ok(!targets()[0].disabled);
+ c.load(G.view(r,a));assert.equal(c.run('draft.targets.length'),2);
+ const share=list().find(e=>e.textContent==='予定を共有');assert.ok(!share.disabled);await share.onclick();assert.deepEqual(JSON.parse(c.run('JSON.stringify(calls[0].extra.plan.targets)')),[r.players[1].id,r.players[3].id]);
 });
