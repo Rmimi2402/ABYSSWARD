@@ -219,3 +219,11 @@ test('v4.8 selected target controls persist across polls and share exactly chose
  c.load(G.view(r,a));assert.equal(c.run('draft.targets.length'),2);
  const share=list().find(e=>e.textContent==='予定を共有');assert.ok(!share.disabled);await share.onclick();assert.deepEqual(JSON.parse(c.run('JSON.stringify(calls[0].extra.plan.targets)')),[r.players[1].id,r.players[3].id]);
 });
+
+test('v4.8.1 shows tactical taunt and elite/event rewards before the vote',()=>{
+ const r=G.room('123456',G.player('Tank','bloodguard')),a=r.players[0],b=G.player('Healing','lifebinder');b.ready=true;r.players.push(b);G.start(r,{seed:42});r.phase='route';r.floor=2;
+ const c=client();c.load(G.view(r,a));const list=()=>all(c.els.stage);assert.ok(list().some(e=>e.innerHTML.includes('route-reward')&&e.innerHTML.includes('希少以上の装備1個確定')));assert.ok(list().some(e=>e.innerHTML.includes('route-reward')&&e.innerHTML.includes('鍛晶+3')));
+ const event=r.map.find(x=>x.floor===2).nodes.find(n=>n.kind==='event');G.enter(r,event);c.load(G.view(r,a));assert.match(c.els.stage.innerHTML,/選択結果とは別に全員：鍛晶\+3/);
+ G.enter(r,{id:'e',kind:'elite',name:'精鋭',types:['elite_knight']});const e=r.enemies[0];e.effects.taunt={turns:2,owner:a.id};e.taunt=2;c.load(G.view(r,a));assert.ok(list().some(el=>el.innerHTML.includes('badge tactic')&&el.innerHTML.includes('弱体解除・有益効果解除の対象外')));
+ e.hp=0;G.resolve(r);c.load(G.view(r,a));assert.match(c.els.stage.innerHTML,/精鋭撃破報酬/);assert.ok(list().some(el=>el.innerHTML.includes('鍛錬の戦果')));
+});

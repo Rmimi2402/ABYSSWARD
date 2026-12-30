@@ -1,4 +1,4 @@
-# ABYSSWARD — 終淵の灯 v4.8.0
+# ABYSSWARD — 終淵の灯 v4.8.1
 
 2〜6人オンライン協力・高難易度ターン制ローグライクRPG。1人練習モード対応。
 仲間と行動を相談し、職業固有の能力・装備・遺物・才能でビルドを組み、深淵を攻略します。
@@ -8,6 +8,7 @@
 - **[ゲームデータ集（Wiki）](docs/README.md)** — 全職業、スキル、装備、遺物、成長の詳細
 - [職業一覧](docs/classes/README.md) · [共通スキル](docs/skills/README.md) · [装備](docs/equipment/README.md) · [遺物](docs/relics.md)
 - [戦闘・成長ルール](docs/mechanics.md) · [v4.6.0 戦闘仕様](docs/combat-v46.md)
+- [v4.8.1 挑発・イベント・精鋭報酬](docs/balance-v481.md)
 - [v4.8.0 新職業・全職バランス・編成相性](docs/balance-v480.md)
 - **[リリースノート・パッチノート](CHANGELOG.md)** — 歴代バージョンの変更履歴
 

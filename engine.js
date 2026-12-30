@@ -21,6 +21,8 @@ const tierNum=(u,name)=>u.effects?.[name]?.tier||1;
 const effectDefs={bleed:['出血','最大HP%の貫通ダメージ（毎T）'],poison:['毒','最大HP%の貫通ダメージ＋回復量低下'],burn:['炎印','最大HP%の貫通ダメージ（敵は上限あり）'],weaken:['衰弱','与ダメージ低下'],vulnerable:['脆弱','被ダメージ上昇'],sap:['減衰','与ダメージ低下'],slow:['鈍足','次ターンの素早さダイス低下'],haste:['加速','次ターンの素早さダイス上昇'],power:['鼓舞','攻撃力上昇'],healblock:['治癒阻害','受ける即時・持続回復、敵の再生量低下'],fortify:['堅護','受ける直接攻撃のダメージ低下']};
 const tactics={deflect:'反鏡軽減',score:'共鳴譜',taunt:'挑発',seal:'術式封印',suppress:'特性抑制'};
 const goodEffect=k=>['power','haste','fortify','deflect','score'].includes(k);
+// Aggro is a tactical binding, neither an ordinary debuff nor an enemy buff.
+const isTacticalBinding=k=>k==='taunt';
 function removeEffect(u,k){if(u.effects)delete u.effects[k];u[k]=0;}
 function applyTactic(r,t,op,owner){
  t.effects??={};const key=op.type,old=t.effects[key],turns=op.duration||op.value;
@@ -59,11 +61,11 @@ function applyStatus(r,u,key,turns,tier=1,owner=null){u.effects??={};
   u.effects[key]={turns:1,tier:1,owner};u[key]=1;u.controlUntil=r.turn+1;
   log(r,u.name+' '+R.CONTROL[key]+'（次の行動1回）','danger','battle');return;
  }tier=tierClamp(tier);const old=u.effects[key];if(key==='healblock'){if(!old||tier>old.tier)u.effects[key]={tier,turns,owner};else if(tier===old.tier)old.turns=Math.max(old.turns,turns);}else if(!old||tier>=old.tier){u.effects[key]={tier,turns:Math.max(turns,old?.turns||0),owner};}else old.turns=Math.max(old.turns,turns);u[key]=u.effects[key].turns;log(r,u.name+' '+effectDefs[key][0]+' Tier '+u.effects[key].tier+' / '+u.effects[key].turns+'T','action','battle');}
-function cleanse(u,full=true){u.effects??={};for(const k of Object.keys(u.effects))if(!goodEffect(k)&&(full||k==='bleed')){delete u.effects[k];u[k]=0;}}
+function cleanse(u,full=true){u.effects??={};for(const k of Object.keys(u.effects))if(!goodEffect(k)&&!isTacticalBinding(k)&&(full||k==='bleed')){delete u.effects[k];u[k]=0;}}
 function effectTurns(u){for(const [k,v] of Object.entries(u.effects||{})){if(R.CONTROL[k])continue;if(--v.turns<=0){delete u.effects[k];u[k]=0;}else u[k]=v.turns;}}
 function tierRate(key,tier){return ({bleed:.020,poison:.015,burn:.015,weaken:.10,vulnerable:.10,sap:.10,slow:5,haste:5,power:4,healblock:.10,fortify:.04}[key]||0)*tier;}
 function dotAmount(u,key,tier){return Math.max(1,Math.floor(Math.min(u.maxHp*tierRate(key,tier),u.boss||u.type?10+tier*6+Math.sqrt(u.maxHp)*.4:Infinity)));}
-function effectDetails(u){const result=[];for(const [k,v] of Object.entries(u.effects||{})){if(R.CONTROL[k]){result.push({key:k,name:R.CONTROL[k],turns:null,good:false,description:({stun:'次の行動を1回失う。E・奥義は消費しない。',silence:'次の行動は魔法系スキル不可。防御・集中などは可能。',paralysis:'次の行動は攻撃系スキル不可。回復・防御・準備は可能。'})[k]+' 浄化で解除可能。'});continue;}if(tactics[k]){const description=({deflect:'直接被ダメージを'+v.value+'%軽減（装備等と合計最大40%）',score:scoreText(v)+'その後消滅。共鳴譜系は重複不可。崩奏譜は全体譜で上書きされない。',taunt:'単体・複数攻撃の1人分だけ挑発者へ変更。全体攻撃は変更しない。',seal:'次の障壁・回復・再構築・浄化・強化の行動1回を阻止。攻撃は阻止しない。',suppress:'凶暴・再生・呪いの効果を一時停止。既存障壁・体勢耐性は維持。'})[k];result.push({key:k,name:k==='score'?scoreName(v):tactics[k],turns:v.turns,good:goodEffect(k),description,owner:v.owner});continue;}
+function effectDetails(u){const result=[];for(const [k,v] of Object.entries(u.effects||{})){if(R.CONTROL[k]){result.push({key:k,name:R.CONTROL[k],turns:null,good:false,description:({stun:'次の行動を1回失う。E・奥義は消費しない。',silence:'次の行動は魔法系スキル不可。防御・集中などは可能。',paralysis:'次の行動は攻撃系スキル不可。回復・防御・準備は可能。'})[k]+' 浄化で解除可能。'});continue;}if(tactics[k]){const description=({deflect:'直接被ダメージを'+v.value+'%軽減（装備等と合計最大40%）',score:scoreText(v)+'その後消滅。共鳴譜系は重複不可。崩奏譜は全体譜で上書きされない。',taunt:'戦術効果（弱体解除・有益効果解除の対象外）。単体・複数攻撃の1人分だけ生存中の挑発者へ変更。全体攻撃は変更しない。残りTが尽きると消失。',seal:'次の障壁・回復・再構築・浄化・強化の行動1回を阻止。攻撃は阻止しない。',suppress:'凶暴・再生・呪いの効果を一時停止。既存障壁・体勢耐性は維持。'})[k];result.push({key:k,name:k==='score'?scoreName(v):tactics[k],turns:v.turns,good:goodEffect(k),...(isTacticalBinding(k)?{category:'tactic'}:{}),description,owner:v.owner});continue;}
  const [name,baseDescription]=effectDefs[k]||[k,k];const description=k==='poison'&&u.type?'最大HP%の貫通ダメージ（敵は上限あり）':baseDescription;const rate=tierRate(k,v.tier);result.push({key:k,name,tier:v.tier,turns:v.turns,good:goodEffect(k),description:description+'：'+(['bleed','poison','burn'].includes(k)?dotAmount(u,k,v.tier)+'基礎ダメージ/ターン'+(k==='poison'?(u.type?'・敵の毒は回復阻害なし':'・受回復 -'+Math.min(60,7*v.tier)+'%'):''):Math.round(rate*(['slow','haste','power'].includes(k)?1:100))+(['slow','haste','power'].includes(k)?'':'%'))});}
  if(u.shield>0)result.push({key:'shield',name:u.type?'障壁':'即時盾',value:u.shield,turns:u.type?null:1,good:true,description:u.type?'HPへの直接ダメージを吸収。破壊まで持続。':'今ターン終了まで直接ダメージを吸収。'});
  for(const v of u.barriers||[])if(v.amount>0)result.push({key:'barrier',name:'持続盾',value:v.amount,turns:v.turns,good:true,description:'残り'+v.turns+'ターン直接ダメージを吸収。破壊で消失。'});
@@ -620,9 +622,17 @@ function skillOffer(r,p){
  const k=random(r,R.learnableFor(p).filter(k=>!p.learned.includes(k)));return k?{id:'learn:'+k,name:'習得：'+SKILLS[k].name,description:SKILLS[k].description,category:'skill'}:null;
 }
 function rankOffer(r,p){const k=random(r,trainable(p).filter(k=>rankOf(p,k)<SKILL_RANK_MAX));return k?{id:'rank:'+k,name:'強化：'+SKILLS[k].name,description:'ランク'+rankOf(p,k)+' → '+(rankOf(p,k)+1)+'（基礎効果増加）',category:'skill'}:null;}
-function rewardChoices(r,p,quality=false){
- const opts=[],count= rng(r)<.30?0:1+Math.floor(rng(r)*2),used=new Set();
+function rewardChoices(r,p,quality=false,elite=false){
+ const q=R.ELITE_REWARD;
+ const opts=[],count=elite?q.relicMin+Math.floor(rng(r)*(q.relicMax-q.relicMin+1)):rng(r)<.30?0:1+Math.floor(rng(r)*2),used=new Set();
  for(let i=0;i<count;i++){const k=relicRoll(r,p,quality,used);if(k){used.add(k);const rank=R.relicRank(p,k),next={...p,relics:rank?p.relics:[...p.relics,k],relicRanks:{...p.relicRanks,[k]:rank+1}};opts.push({id:k,name:RELICS[k].name+(rank?'（R'+rank+' → R'+(rank+1)+'）':'（R1）'),description:(rank?R.relicText(p,k)+' → ':'')+R.relicText(next,k),rarity:RELICS[k].rarity,category:'relic',relicRank:rank+1});}}
+ if(elite){
+  opts.push(...[skillOffer(r,p),rankOffer(r,p)].filter(Boolean));
+  opts.push({id:'gear',name:'精鋭の戦利品箱',description:'希少以上の装備1個確定、50%で上質以上の装備をもう1個。',category:'gear',eliteCache:true},
+   {id:'training',name:'鍛錬の戦果',description:'鍛晶+'+q.trainingOre+'、技晶+'+q.trainingInsight+'。'},
+   {id:'heal',name:'精鋭の生命残光',description:'最大HPの'+Math.round(q.heal*100)+'%回復。'});
+  return opts;
+ }
  const extras=[skillOffer(r,p),rng(r)<.45?rankOffer(r,p):null,{id:'gear',name:'装備箱',description:'ランダム装備0〜2個。',category:'gear'},{id:'shards',name:'残響片',description:'残響片2〜5。'}].filter(Boolean);opts.push(...shuffle(r,extras).slice(0,1+Math.floor(rng(r)*extras.length)));
  opts.push({id:'heal',name:'生命の残光',description:'最大HPの14%回復。'});return opts;
 }
@@ -638,7 +648,7 @@ function resolveGrowth(r,p,id,opt){
  if(id.startsWith('learn:')){acquireSkill(r,p,id.slice(6));return true;}
  if(id.startsWith('rank:')){trainSkill(r,p,id.slice(5));return true;}
  if(id==='talent'){p.talentPoints++;return true;}
- if(id==='gear'){for(let i=0,n=Math.floor(rng(r)*3);i<n;i++)loot(r,p,0);return true;}
+ if(id==='gear'){if(opt.eliteCache){loot(r,p,R.ELITE_REWARD.gearMin,.025);if(rng(r)<R.ELITE_REWARD.extraGearChance)loot(r,p,1,.025);}else for(let i=0,n=Math.floor(rng(r)*3);i<n;i++)loot(r,p,0);return true;}
  if(id.startsWith('buy:')&&opt.gear){if(p.shards>=opt.cost&&p.inventory.length<MAX_BAG){p.shards-=opt.cost;dropGear(r,p,opt.gear);}else log(r,p.name+' は購入不可（残響片不足または所持枠満杯）','info');return true;}
  return false;
 }
@@ -650,13 +660,17 @@ function winCombat(r){
  for(const p of r.players){
   if(p.hp===0){p.hp=pct(p,.25);log(r,p.name+' が戦闘後に復帰（傷痕は残る）','heal','explore');}
   if(!roundRegen)energize(p,energyRegen(p));p.shield=p.bleed=p.weaken=p.power=p.slow=p.poison=p.burn=p.vulnerable=p.haste=0;p.effects={};p.stun=p.silence=p.paralysis=0;p.score=p.deflect=p.taunt=p.seal=p.suppress=0;p.barriers=[];p.hots=[];
-  p.ore+=boss?9:elite?6:4;p.insight+=boss?10:elite?7:5;log(r,p.name+' 鍛晶+'+(boss?9:elite?6:4)+' / 技晶+'+(boss?10:elite?7:5),'reward');p.shards+=(boss?5:elite?4:2)+Math.min(4,statOf(p,'shards'));grantXp(r,p,(boss?120:elite?82:52)+r.floor*3);const count=boss?1+Math.floor(rng(r)*3):Math.floor(rng(r)*3);for(let i=0;i<count;i++)loot(r,p,0,boss?.06:elite?.025:0);
+  const q=R.ELITE_REWARD,ore=boss?9:elite?q.ore:4,insight=boss?10:elite?q.insight:5,shards=(boss?5:elite?q.shards:2)+Math.min(4,statOf(p,'shards')),xp=(boss?120:elite?q.xp:52)+r.floor*3;
+  p.ore+=ore;p.insight+=insight;p.shards+=shards;
+  log(r,p.name+' 鍛晶+'+ore+' / 技晶+'+insight+(elite?' / 残響片+'+shards+' / EXP+'+xp:''),'reward');grantXp(r,p,xp);
+  if(elite){loot(r,p,q.gearMin,.025);if(rng(r)<q.extraGearChance)loot(r,p,1,.025);}
+  else{const count=boss?1+Math.floor(rng(r)*3):Math.floor(rng(r)*3);for(let i=0;i<count;i++)loot(r,p,0,boss?.06:0);}
   if(has(p,'vigor'))heal(r,p,rv(p,'vigor',3),null,true);if(statOf(p,'afterHeal'))heal(r,p,Math.min(5,statOf(p,'afterHeal')),null,true);
   if(boss)heal(r,p,pct(p,.12),null,true);
  }
  if(boss){r.bossKills++;r.embers=Math.min(emberMax(r),r.embers+1);log(r,'封印解除：共有灯火+1（上限'+emberMax(r)+'）','reward');}
  completeFloor(r);if(r.limit!==null&&r.floor===r.limit)return finish(r,true,'全封印の解除に成功');
- r.offers=Object.fromEntries(r.players.map(p=>[p.id,rewardChoices(r,p,boss||elite)]));
+ r.offers=Object.fromEntries(r.players.map(p=>[p.id,rewardChoices(r,p,boss||elite,elite)]));
  setPhase(r,'reward');
 }
 const resolveDelay=(r,lines=0)=>1000*r.stepSeconds+Math.min(2000,Math.max(0,lines-3)*250);
@@ -704,7 +718,11 @@ function completeRound(r){
 function options(r,p){
  switch(r.phase){
  case 'prepare':return [{id:'ready',name:'準備完了',description:'装備・才能・スキルを調整してから全員で進む。'}];
- case 'route':return currentFloor(r).nodes.map(n=>({id:n.id,name:n.name,description:n.description,kind:n.kind,types:n.types||[]}));
+ case 'route':return currentFloor(r).nodes.map(n=>{
+  const q=R.ELITE_REWARD,e=R.eventClearReward(r.floor);
+  const reward=n.kind==='elite'?'希少以上の装備1個確定＋50%で上質以上1個。鍛晶+'+q.ore+'・技晶+'+q.insight+'・残響片+'+q.shards+'・EXP '+(q.xp+r.floor*3)+'。高品質遺物候補2〜3個などから1つ選択。':n.kind==='event'?'選択結果に加え、全員に鍛晶+'+e.ore+'・技晶+'+e.insight+'・EXP '+e.xp+'。':null;
+  return {id:n.id,name:n.name,description:n.description,kind:n.kind,types:n.types||[],reward};
+ });
  case 'reward':case 'merchant':case 'academy':return r.offers[p.id]||[];
  case 'checkpoint':return [{id:'continue',name:'無窮へ進む',description:'次の4階層へ。難度と装備ランクが上昇。'},{id:'retreat',name:'灯火を持ち帰る',description:'現在の突破階層を記録して遠征成功。'}];
  case 'camp':return CAMP;
@@ -756,7 +774,7 @@ function resolve(r){
   const id=r.choices[p.id]||fallback;const opt=options(r,p).find(x=>x.id===id);if(!opt)continue;
   log(r,p.name+'：'+opt.name,'action');
   switch(r.phase){
-   case 'reward':if(id==='heal')heal(r,p,pct(p,.14));else if(id==='shards')p.shards+=2+Math.floor(rng(r)*4);else if(!resolveGrowth(r,p,id,opt))acquire(r,p,id);break;
+   case 'reward':if(id==='heal')heal(r,p,pct(p,r.node.kind==='elite'?R.ELITE_REWARD.heal:.14));else if(id==='training'&&r.node.kind==='elite'){p.ore+=R.ELITE_REWARD.trainingOre;p.insight+=R.ELITE_REWARD.trainingInsight;log(r,p.name+' 鍛錬の戦果：鍛晶+'+R.ELITE_REWARD.trainingOre+' / 技晶+'+R.ELITE_REWARD.trainingInsight,'reward');}else if(id==='shards')p.shards+=2+Math.floor(rng(r)*4);else if(!resolveGrowth(r,p,id,opt))acquire(r,p,id);break;
    case 'academy':if(id==='heal')heal(r,p,pct(p,.30));else resolveGrowth(r,p,id,opt);break;
    case 'merchant':if(id==='heal'&&p.shards>=1){p.shards--;heal(r,p,pct(p,.35));}else if(id==='skip')heal(r,p,pct(p,.12));else resolveGrowth(r,p,id,opt);break;
    case 'camp':if(id==='rest')heal(r,p,pct(p,.42));else if(id==='repair'){repair(r,p);heal(r,p,pct(p,.22));}else{prepare(r,p);heal(r,p,pct(p,.15));}break;
@@ -772,7 +790,10 @@ function resolve(r){
    }
   }
  }
- if(['camp','forge','cache','event','merchant','academy'].includes(r.phase))r.players.forEach(p=>{p.ore+=2;p.insight+=2;grantXp(r,p,20+r.floor);});
+ if(['camp','forge','cache','event','merchant','academy'].includes(r.phase)){
+  const event=r.phase==='event',q=event?R.eventClearReward(r.floor):{ore:2,insight:2,xp:20+r.floor};
+  for(const p of r.players){p.ore+=q.ore;p.insight+=q.insight;grantXp(r,p,q.xp);if(event)log(r,p.name+' イベント踏破：鍛晶+'+q.ore+' / 技晶+'+q.insight+' / EXP+'+q.xp,'reward');}
+ }
  if(['reward','camp','forge','cache','event','merchant','academy'].includes(r.phase))advance(r);
 }
 function eventEffects(r,p,actions){
@@ -803,7 +824,7 @@ function previews(p,r,k,withDelta=true){const s=SKILLS[k];const baseActor={...p,
  case 'cooldown':metrics={cooldown:o.value};text='CD -'+o.value+'T';break;case 'strip':metrics={strip:o.value};text='障壁 -'+o.value;break;case 'cleanse':text=o.dots?'出血・毒・炎印解除':o.value>=2?'全弱体解除':'出血解除';break;case 'dispel':metrics={dispel:o.value};text='敵の有益効果 '+o.value+'つ解除（堅護 → 鼓舞 → 加速）';break;
  case 'deflect':metrics={directResist:o.value,duration:o.duration};text='直接軽減 '+o.value+'% / '+o.duration+'T（合計最大40%）';break;
  case 'score':metrics={bonus:o.bonus,energy:o.value,duration:o.duration,...(o.breakBonus?{break:o.breakBonus}:{})};text=scoreName(o)+'：'+scoreText(o)+' / '+o.duration+'T（自分は対象外・譜は重複不可）';break;
- case 'taunt':metrics={duration:o.value};text='挑発 '+o.value+'T（単体・複数の1人分を自分へ）';break;
+ case 'taunt':metrics={duration:o.value};text='挑発 '+o.value+'T（単体・複数の1人分を自分へ・浄化解除不可）';break;
  case 'seal':metrics={duration:o.value};text='術式封印 '+o.value+'T（次の補助行動1回阻止）';break;
  case 'suppress':metrics={duration:o.value};text='特性抑制 '+o.value+'T（凶暴・再生・呪い停止）';break;
  case 'ammo':metrics={ammo:o.value};text='弾薬 +'+o.value+'（最大4）';break;

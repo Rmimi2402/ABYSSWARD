@@ -45,7 +45,7 @@ function rawEffect(e,c){
  case 'strip':return '敵の障壁 −'+v;
  case 'dispel':return '敵の有益効果 '+v+'個解除（堅護→鼓舞→加速）';
  case 'cooldown':return '対象のスキルCD −'+v+'T（自分に対しては使用中の技を除く）';
- case 'taunt':return '挑発 '+v+'T（敵の単体・複数攻撃の1人分を自分へ）';
+ case 'taunt':return '挑発 '+v+'T（敵の単体・複数攻撃の1人分を自分へ。弱体・有益効果解除対象外）';
  case 'deflect':return '直接被ダメージ −'+v+'% / '+d+'T';
  case 'consumeEcho':return '反響を全消費';
  case 'echo':return '反響 +'+v;
@@ -194,13 +194,13 @@ write('mechanics.md',[
  ['その他','効果によりランク補正なし。']
  ]),
  '## 回復・盾・崩しの実計算','','- 即時回復：基礎+ランク補正に、与回復%、Lv補正（1+min(1.30,(Lv−1)×0.035)）、職業係数を乗算し切り捨て。ヒーラー（灯守の司祭・翠薬の錬金術師・白環の導療師）は100%、その他50%。\n- 持続回復：同様だが持続与回復%を使用。ヒーラー100%、その他25%。その後全員に×'+R.HOT_MULTIPLIER+'し四捨五入（最低1）。\n- 通常盾：基礎+ランク補正+Lv加算（最大14、⌊(Lv−1)×0.35⌋）+実効盾付与。防御は実効盾付与の25%のみ。\n- 精神集中の盾：5 + min(14,⌊(Lv−1)/4⌋) + min(6,⌊防御/6⌋)。最大25、通常の盾付与補正は無効。\n- 即時盾はターン終了まで、持続盾は残りTまたは破壊まで有効。味方の盾合計上限は最大HPの55%。\n- 崩し補正の実効値：生値10まではそのまま、10超は10+⌈(生値−10)/2⌉。スキル基礎崩しに加算。連射では対象ごとに初回のみ崩しが入る。\n- BREAK中は被ダメ+25%、敵行動1回を阻止。追崩し（発生時の超過分も含む）が最大体勢耐性の60%（切り上げ・最低8）に達するとOVERBREAK：BREAK終了まで被ダメ+40%／生存味方全員E+10、BREAKを1T延長。1回のBREAKにつき1回、終了時リセット。','',
- '## 状態効果（Tier 1〜7）','',table(['状態','1Tierごとの効果','T7時'],[
+ '## 挑発（Tierなし・戦術効果）','','挑発は弱体・有益効果解除の対象外。生存している挑発者に敵の単体・複数攻撃の1人分を向ける。全体攻撃・対象が既に挑発者の場合は変更しない。残りターン数が尽きると自然解除。戦術効果として青色表示。詳細は[v4.8.1の変更](balance-v481.md)。','','## 状態効果（Tier 1〜7）','',table(['状態','1Tierごとの効果','T7時'],[
  ['脆弱','被ダメ+10%','+70%'],['減衰・衰弱','与ダメージ−10%','−70%'],['鼓舞','攻撃+4','+28'],['加速','素早さ下限・上限+5','+35'],['鈍足','素早さ下限・上限−5','−35'],['出血','最大HPの2%貫通ダメージ/T','14%/T'],['毒','最大HPの1.5%貫通ダメージ/T。味方のみ受回復−7%','10.5%/T、味方受回復−49%'],['炎印','最大HPの1.5%貫通ダメージ/T','10.5%/T'],['治癒阻害','受回復−10%（上限70%）','−70%'],['堅護（敵バフ）','直接被ダメ軽減4%','28%']
  ]),
  '継続ダメージは敵の場合、10+6×Tier+0.4×√最大HP の上限が適用される。味方に毒と治癒阻害が同時にある場合は、より大きい回復減少率のみ適用。持続回復は術者ごとに管理し、同じ術者からの再付与は回復量・残りTをそれぞれ大きい方に更新。異なる術者の持続回復は別個に発動。同じ状態を重ねてもTierは加算されず、より強い効果が優先される。治癒阻害は同Tierなら残りTを更新、低Tierは高Tierを延長しない。','',
  '## 行動制限（Tierなし）','','- 気絶：次の行動を1回失う。元技のE・奥義・専用資源は消費しない。防御を選んで確定できるが行動は失敗する。\n- 沈黙：次の行動は魔法系スキル使用不可。\n- 麻痺：次の行動は攻撃系スキル使用不可（HPダメージを持つ技＋一部攻撃技）。\n- 既に選んだ技が戦闘中に禁止された場合は防御に変更。浄化で解除でき、付与された次Tまで再制御されない。HPダメージが通った場合のみ敵から付与。魔法・攻撃系統は各職スキルページに表記。','', '## 才能','','各才能は最大'+R.MAX_TALENT+'段階。振り直しでは1ポイントずつ返却可能。',table(['才能','1段階ごとの効果','2段階ごと','3段階ごと','6段階ごと','ゲーム内の説明'],Object.values(R.TALENTS).map(t=>[t.name,stats(t.each),stats(t.two),stats(t.step),stats(t.six),t.description])),
  '<a name="stats"></a>','## 全ステータス用語・上限','',table(['ステータス名','内部ID','意味'],basicMechanics.map(([k,d])=>[SL[k],'`'+k+'`',d])),
- '## 参照ソース','','ゲーム内データ・計算処理を参照。v4.8.0の統合ルール（`public/rules.js` と `public/expansion.js`、`public/rebalance.js`、`public/v4.js`、`public/v41.js`、`public/v42.js`、`public/v43.js`、`public/v44.js`、`public/v45.js`、`public/v46.js`、`public/v48.js`）、`engine.js`、`progression.js`。単純な旧定義ではなく、全更新を適用した最終エクスポートを使用。'
+ '## 参照ソース','','ゲーム内データ・計算処理を参照。v4.8.1の統合ルール（`public/rules.js` と `public/expansion.js`、`public/rebalance.js`、`public/v4.js`、`public/v41.js`、`public/v42.js`、`public/v43.js`、`public/v44.js`、`public/v45.js`、`public/v46.js`、`public/v48.js`）、`engine.js`、`progression.js`。単純な旧定義ではなく、全更新を適用した最終エクスポートを使用。'
 ].join('\n'));
 write('enemy-priorities.md',[
  '# 敵の最速・最遅行動', '[Wikiトップ](README.md) · [戦闘仕様](combat-v46.md)', '',
@@ -209,19 +209,19 @@ write('enemy-priorities.md',[
  '## 味方の最遅スキル','',table(['スキル','職業','詳細'],Object.entries(S).filter(([k,s])=>s.priority<0).map(([k,s])=>{const owner=s.owner||Object.entries(C).find(([id,c])=>c.skills.includes(k)||c.ultimate===k)?.[0];return [s.name,C[owner]?.name||'共通','[スキル詳細](classes/'+owner+'.md#skill-'+k+')'];}))
 ].join('\n'));
 write('README.md',[
- '# ABYSSWARD v4.8.0 ゲームデータ集','',
- '協力型ターン制ローグライクRPG「ABYSSWARD」の現行v4.8.0データリファレンス。GitHub上で各Markdownを閲覧できる。','',
+ '# ABYSSWARD v4.8.1 ゲームデータ集','',
+ '協力型ターン制ローグライクRPG「ABYSSWARD」の現行v4.8.1データリファレンス。GitHub上で各Markdownを閲覧できる。','',
  '## 目次','',table(['資料','内容'],[
  ['[職業一覧](classes/README.md)','全'+Object.keys(C).length+'職の比較・パッシブ・初期ステータス・職別ページ'],
  ['[共通スキル](skills/README.md)','全'+R.COMMON.length+'種の共通技'],
  ['[装備一覧](equipment/README.md)','全'+count+'種、部位別・レアリティ・接辞・精錬・分解'],
  ['[遺物一覧](relics.md)','全'+Object.keys(RE).length+'種、レアリティ別・抽選確率・R1〜R3の効果'],
- ['[成長・計算・用語](mechanics.md)','ランク強化、回復、盾、崩し、状態異常、才能、ステータスの意味'],['[戦闘仕様](combat-v46.md)','複数行動・OVERBREAK・行動制限・ホストの待機スキップ'],['[v4.8.0 新職業・全職レビュー](balance-v480.md)','HP代償・選択治癒・血契吸収・魂片・編成相性の詳細'],['[v4.7.1 バランス](balance-v471.md)','敵の威力曲線とスキルの差別化'],['[敵・味方の行動優先度一覧](enemy-priorities.md)','敵の最速・最遅技、味方の最遅技一覧']
+ ['[成長・計算・用語](mechanics.md)','ランク強化、回復、盾、崩し、状態異常、才能、ステータスの意味'],['[戦闘仕様](combat-v46.md)','複数行動・OVERBREAK・行動制限・ホストの待機スキップ'],['[v4.8.1 挑発・イベント・精鋭報酬](balance-v481.md)','挑発の戦術効果化、階層別イベント報酬、精鋭の報酬保証と選択肢'],['[v4.8.0 新職業・全職レビュー](balance-v480.md)','HP代償・選択治癒・血契吸収・魂片・編成相性の詳細'],['[v4.7.1 バランス](balance-v471.md)','敵の威力曲線とスキルの差別化'],['[敵・味方の行動優先度一覧](enemy-priorities.md)','敵の最速・最遅技、味方の最遅技一覧']
  ]),
  '## 職業別ページ','',table(['職業','役割','初期','追加習得','奥義'],Object.entries(C).map(([id,c])=>[classLink(id,'classes/'),c.role,R.starter(actor(id)).length,R.learnableFor(actor(id)).length,'['+S[c.ultimate].name+'](classes/'+id+'.md#skill-'+c.ultimate+')'])),
  '## 収録データ数','','- 職業：'+Object.keys(C).length+'\n- スキル：'+Object.keys(S).length+'（共通'+R.COMMON.length+'、初期固有'+initial+'、追加習得'+learned+'、奥義'+ultimate+'）\n- 装備：'+count+'（武器・防具・アクセサリー各'+Object.values(GE).filter(x=>x.slot==='weapon').length+'）\n- 遺物：'+Object.keys(RE).length+'（'+Object.entries(rarityNames).map(([r,n])=>n+Object.values(RE).filter(e=>e.rarity===r).length).join('、')+'）','',
  '## 数値の読み方','','- スキルページに記載する基礎値は最終ルール定義由来。実値例は実装済みの戦闘プレビュー関数から出力。\n- 装備はランダムに性能が変わるため、テンプレートの基礎値を掲載。実際の数値はTier・品質・接辞・精錬に依存。\n- ゲーム内説明と実計算が食い違う場合、効果表・計算ルールを優先。\n- この資料はゲームソースから作成した参照用スナップショット。サーバーやゲーム本体を変更するものではない。','',
  '## GitHubに載せる方法','','このフォルダ `docs/` を既存リポジトリのルートにコピーし、コミットする。既存のルートREADMEに `[ゲームデータ集](docs/README.md)` を追加すると、このページへ誘導できる。','',
- '参照元：ABYSSWARD v4.8.0 の最終統合ルール、`engine.js`、`progression.js`（詳細は[計算ルール](mechanics.md)）。'
+ '参照元：ABYSSWARD v4.8.1 の最終統合ルール、`engine.js`、`progression.js`（詳細は[計算ルール](mechanics.md)）。'
 ].join('\n'));
 console.log({classes:Object.keys(C).length,initial,learned,ultimate,skills:Object.keys(S).length,gear:count,relics:Object.keys(RE).length});

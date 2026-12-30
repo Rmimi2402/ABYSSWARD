@@ -1,10 +1,10 @@
 'use strict';
 const G=require('../engine'),R=require('../public/rules'),P=require('../progression');
 const {SKILLS:S,CLASSES:C}=R;
-function simulate(seed,classes,{mode='story',difficulty='abyss',stop=0,smart=true,eventBias=false}={}){
+function simulate(seed,classes,{mode='story',difficulty='abyss',stop=0,smart=true,eventBias=false,eliteBias=false}={}){
  const r=G.room('123456',G.player('A',classes[0]),classes.length===1);
  for(const [i,c] of classes.slice(1).entries()){const p=G.player('P'+(i+1),c);p.ready=true;r.players.push(p);}
- G.start(r,{seed,difficulty,mode,seconds:600});let steps=0,turns=0,bossTurns=[],used=new Set(),encounters=new Set(),eventVisits=new Set(),enemyTierSeen=new Set();
+ G.start(r,{seed,difficulty,mode,seconds:600});let steps=0,turns=0,bossTurns=[],used=new Set(),encounters=new Set(),eventVisits=new Set(),eliteVisits=0,enemyTierSeen=new Set();
  const priority={sentinel:['crush','bulwark','rally','intercept'],duelist:['rend','flurry','execute','riposte'],arcanist:['shatter','nova','storm','hex'],warden:['mend','sanctuary','purge','judgment'],alchemist:['elixir','panacea','bomb','acid'],monk:['iron_palm','shockwave','mountain','breath'],ranger:['needle','volley','mark_shot','piercing_arrow'],spellblade:['flame_wave','frost_edge','mana_blade','ember_slash'],oracle:['moon_bless','foretell','chant','moon_lance'],berserker:['rage_cut','blood_axe','last_fury','warcry'],chrono:['time_cut','delay','accelerate','rewind'],soulweaver:['soul_drain','chain','dark_tide','soul_pact'],prismguard:['pg_taunt','pg_return','pg_guard','pg_cover'],scoreweaver:['sw_chorus','sw_motif','sw_beat','sw_rest'],gunner:['gn_reload','gn_pierce','gn_shot','gn_blast'],binder:['bd_cut','bd_seal','bd_dampen','bd_prison'],pyroclast:['pc_ring','pc_lance','pc_detonate','pc_stoke'],volleyer:['vl_rapid','vl_scatter','vl_focus','vl_draw'],wardweaver:['ww_single','ww_party','ww_patch','ww_fortress'],hexplague:['hx_mark','hx_wave','hx_strike','hx_rot'],voidmage:['vm_bolt','vm_burst','vm_rain','vm_meditate'],lifebinder:['lb_treat','lb_emergency','lb_clean','lb_rest'],bloodguard:['bg_siphon','bg_cover','bg_taunt','bg_bash'],soulreaper:['sr_reap','sr_crack','sr_decay','sr_field']};
  const estimate=()=>r.players.reduce((n,p)=>n+p.hp/p.maxHp,0)/r.players.length;
  function scoreGear(p,i){const st=P.effective(i),healer=R.HEALERS.includes(p.classId);return Object.entries(st).reduce((a,[k,v])=>a+v*( {atk:healer?1:3,hp:1,armor:4,heal:healer?2.2:.1,hot:healer?2.5:.1,shield:['sentinel','wardweaver'].includes(p.classId)?3:1,break:5,energy:1.5,startEnergy:2,crit:1,boss:1,damage:2,speedMin:1.5,speedMax:1,turnHeal:1,afterHeal:1}[k]||1),0);}
@@ -121,9 +121,10 @@ function simulate(seed,classes,{mode='story',difficulty='abyss',stop=0,smart=tru
    }
    const boss=r.node.kind==='boss',t=r.turn;G.resolve(r);turns++;if(boss&&r.phase!=='combat')bossTurns.push([r.floor,t]);continue;
   }
+  if(r.phase==='reward'&&r.node.kind==='elite')eliteVisits++;
   for(const p of r.players){
    const opts=G.options(r,p);let choice=opts[0]?.id;
-   if(r.phase==='route'){let k=(eventBias&&r.floor%4===2?['event','cache','academy','merchant','battle','elite','boss']:['camp','forge','cache','academy','merchant','event','battle','elite','boss']).find(k=>opts.some(o=>o.kind===k));choice=opts.find(o=>o.kind===k)?.id;}
+   if(r.phase==='route'){let k=(eliteBias&&r.floor%4===2?['elite','event','battle','cache','academy','merchant','boss']:eventBias&&r.floor%4===2?['event','cache','academy','merchant','battle','elite','boss']:['camp','forge','cache','academy','merchant','event','battle','elite','boss']).find(k=>opts.some(o=>o.kind===k));choice=opts.find(o=>o.kind===k)?.id;}
    if(r.phase==='checkpoint')choice=stop&&r.floor>=stop?'retreat':'continue';
    if(r.phase==='reward'){choice=p.hp/p.maxHp<.75?'heal':opts.find(o=>o.id.startsWith('learn:'))?.id||opts.find(o=>R.RELICS[o.id])?.id||opts.find(o=>o.id==='gear')?.id||opts[0].id;}
    if(r.phase==='camp')choice=p.wounds&&p.hp>p.maxHp*.6?'repair':'rest';
@@ -136,6 +137,6 @@ function simulate(seed,classes,{mode='story',difficulty='abyss',stop=0,smart=tru
   }
   G.resolve(r);
  }
- return {encounters:[...encounters],events:[...eventVisits],enemyTierSeen:[...enemyTierSeen].sort(),win:r.result?.win,floor:r.floor,reason:r.result?.reason,turns,bossTurns,downs:r.players.reduce((n,p)=>n+p.stats.downs,0),used:[...used],players:r.players.map(p=>({class:p.classId,hp:p.hp,max:p.maxHp,lv:p.level,atk:G.attackPower(p),dmg:p.stats.damage,heal:p.stats.healing}))};
+ return {encounters:[...encounters],events:[...eventVisits],eliteVisits,enemyTierSeen:[...enemyTierSeen].sort(),win:r.result?.win,floor:r.floor,reason:r.result?.reason,turns,bossTurns,downs:r.players.reduce((n,p)=>n+p.stats.downs,0),used:[...used],players:r.players.map(p=>({class:p.classId,hp:p.hp,max:p.maxHp,lv:p.level,atk:G.attackPower(p),dmg:p.stats.damage,heal:p.stats.healing}))};
 }
 module.exports={simulate};if(require.main===module){for(const c of [['sentinel','duelist','arcanist','warden'],['sentinel','duelist','arcanist','warden','ranger','alchemist'],['monk','warden']])for(const smart of [true,false])console.log(JSON.stringify(simulate(42,c,{smart,mode:'story'})));}

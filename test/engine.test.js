@@ -379,9 +379,9 @@ test('v4.5 all 56 events and choices execute in multiple seeds; resource costs v
  }
  const r=setup(['monk','warden']),a=r.players[0];a.ore=3;a.insight=3;G.enter(r,{id:'silver_forge',kind:'event',name:'銀火',event:'silver_forge'});
  assert.throws(()=>G.choose(r,a,r.seq,'temper'),/鍛晶/);assert.throws(()=>G.choose(r,a,r.seq,'smelt'),/技晶/);
- a.ore=10;const atk=a.atkBonus;G.choose(r,a,r.seq,'temper');G.resolve(r);assert.equal(a.ore,8);assert.equal(a.atkBonus,atk+4);
+ a.ore=10;const atk=a.atkBonus;G.choose(r,a,r.seq,'temper');G.resolve(r);assert.equal(a.ore,9);assert.equal(a.atkBonus,atk+4);
  const s=setup(['warden','monk']),p=s.players[0];p.ore=10;G.enter(s,{id:'old_guardian',kind:'event',name:'老いた守り手',event:'old_guardian'});assert.throws(()=>G.choose(s,p,s.seq,'repair_gear'),/精錬/);
- const item=P.generate(s,G.rng,{slot:'weapon'});G.dropGear(s,p,item);G.choose(s,p,s.seq,'repair_gear');G.resolve(s);assert.equal(item.refine,1);assert.equal(item.refinePaid,4);assert.equal(p.ore,8);
+ const item=P.generate(s,G.rng,{slot:'weapon'});G.dropGear(s,p,item);G.choose(s,p,s.seq,'repair_gear');G.resolve(s);assert.equal(item.refine,1);assert.equal(item.refinePaid,4);assert.equal(p.ore,9);
  G.buildAction(s,p,s.seq,{action:'unequip',slot:'weapon'});G.buildAction(s,p,s.seq,{action:'salvage',itemId:item.id});assert.ok(p.ore>=12);
 });
 
@@ -498,4 +498,48 @@ test('v4.8 composition recommendations use selected partner classes, exclude sel
  let result=R.compositionAdvice([me,a],me.id);assert.equal(result.counts.tank,0);assert.equal(result.counts.dps,1);assert.equal(result.candidates[0].classId,'lifebinder');
  a.classId='lifebinder';result=R.compositionAdvice([me,a],me.id);assert.equal(result.counts.healer,1);assert.ok(result.candidates.find(x=>x.classId==='bloodguard').pairs.some(x=>x.playerId==='ally'&&x.text.includes('吸収')));
  assert.ok(result.candidates.every(c=>c.pairs.every(x=>x.playerId!=='me')));assert.notEqual(result.candidates[0].classId,'lifebinder');
+});
+
+test('v4.8.1 taunt is a non-cleansable tactical effect through self and party purification plus extra attacks',()=>{
+ for(const party of [false,true]){
+  const r=fight(setup(['bloodguard','duelist','warden']),'boss','gate',8),[a,b,c]=r.players,e=r.enemies[0];quiet(e);r.enemies=[e];e.affixes=[];e.affix=null;
+  G.applyStatus(r,e,'vulnerable',3,3);G.applyStatus(r,e,'sap',3,2);e.intent={kind:'purify',label:'浄化',party,targets:[],damage:0};e.extraIntents=[{kind:'single',label:'追撃',targets:[b.id],damage:30}];
+  r.initiative=[{id:a.id,name:a.name,roll:100,enemy:false}, {id:e.id,name:e.name,roll:90,enemy:true,actionIndex:0}, {id:e.id,name:e.name,roll:80,enemy:true,actionIndex:1},{id:b.id,name:b.name,roll:30,enemy:false},{id:c.id,name:c.name,roll:20,enemy:false}];
+  r.liveResolution=true;plan(r,a,'bg_taunt',e.id);plan(r,b,'strike',e.id);plan(r,c,'guard');
+  const oldHp=a.hp,bHp=b.hp;firstAction(r);assert.equal(e.effects.taunt.owner,a.id);assert.equal(G.effectDetails(e).find(s=>s.key==='taunt').category,'tactic');
+  G.resolve(r);assert.ok(!e.effects.vulnerable&&!e.effects.sap);assert.equal(e.effects.taunt.owner,a.id);
+  assert.deepEqual(G.view(r,a).enemies[0].actions[1].intent.targets,[a.id]);
+  G.resolve(r);assert.ok(a.hp<oldHp);assert.equal(b.hp,bHp);
+  while(r.phase==='resolving')G.resolve(r);assert.equal(e.effects.taunt.turns,1);
+  e.intent={kind:'single',label:'test',targets:[b.id],damage:1};e.extraIntents=[];assert.deepEqual(G.view(r,a).enemies[0].intent.targets,[a.id]);
+  a.hp=0;assert.deepEqual(G.view(r,b).enemies[0].intent.targets,[b.id]);a.hp=oldHp;
+  e.intent={kind:'area',label:'area',targets:[a.id,b.id,c.id],damage:1};assert.deepEqual(G.view(r,a).enemies[0].intent.targets,[a.id,b.id,c.id]);
+  order(r,[a,b,c,e]);plan(r,a,'guard');plan(r,b,'guard');plan(r,c,'guard');r.liveResolution=false;G.resolve(r);assert.ok(!e.effects.taunt);
+ }
+});
+
+test('v4.8.1 elite reward guarantees rare gear per member, 2–3 unique relic choices, and actual training reward',()=>{
+ for(const seed of [42,123,2026]){
+  const r=fight(setup(['bloodguard','lifebinder','voidmage'],'story',seed),'elite','elite_knight',6),q=R.ELITE_REWARD;
+  r.enemies.forEach(e=>e.hp=0);G.resolve(r);assert.equal(r.phase,'reward');
+  for(const p of r.players){assert.equal(p.ore,q.ore);assert.equal(p.insight,q.insight);assert.equal(p.shards,q.shards);assert.ok(p.inventory.some(i=>i.rarity>=q.gearMin));assert.ok(p.inventory.length>=1&&p.inventory.length<=2);
+   const totalXP=p.xp+Array.from({length:p.level-1},(_,i)=>R.xpNeed(i+1)).reduce((a,b)=>a+b,0);assert.equal(totalXP,q.xp+6*3);
+   const opts=G.options(r,p),rel=opts.filter(o=>o.category==='relic');assert.ok(rel.length>=2&&rel.length<=3);assert.equal(new Set(rel.map(x=>x.id)).size,rel.length);assert.ok(opts.some(o=>o.id.startsWith('learn:')));assert.ok(opts.some(o=>o.id.startsWith('rank:')));assert.ok(opts.some(o=>o.id==='training'));assert.ok(opts.some(o=>o.id==='gear'&&o.eliteCache));}
+  const [a,b,c]=r.players,before=b.inventory.length,seq=r.seq;
+  G.choose(r,a,seq,'training');G.choose(r,b,seq,'gear');c.hp=1;const cMax=c.maxHp;G.choose(r,c,seq,'heal');
+  assert.equal(a.ore,q.ore+q.trainingOre);assert.equal(a.insight,q.insight+q.trainingInsight);assert.ok(b.inventory.length>before&&b.inventory[before].rarity>=q.gearMin);assert.equal(c.hp,1+Math.ceil(cMax*q.heal));assert.throws(()=>G.choose(r,a,seq,'training'));
+ }
+ const normal=fight(setup(['bloodguard','lifebinder']),'battle','brute',6);normal.enemies.forEach(e=>e.hp=0);G.resolve(normal);assert.equal(normal.players[0].ore,4);assert.equal(normal.players[0].insight,5);assert.ok(!G.options(normal,normal.players[0]).some(o=>o.id==='training'));
+});
+
+test('v4.8.1 event floor rewards are shared, scale by floor, and do not repeat on stale choices',()=>{
+ for(const floor of [2,14,26,90]){
+  const r=setup(['monk','warden'],floor>36?'endless':'story'),[a,b]=r.players;r.floor=floor;r.act=Math.ceil(floor/4);G.ensureMap(r);G.enter(r,{id:'fountain',kind:'event',event:'fountain',name:R.EVENTS.fountain.name});
+  a.hp=a.maxHp;b.hp=b.maxHp;a.energy=40;const q=R.eventClearReward(floor),seq=r.seq;
+  G.choose(r,a,seq,'prepare');G.choose(r,b,seq,'take');
+  for(const p of [a,b]){assert.equal(p.ore,q.ore);assert.equal(p.insight,q.insight);assert.equal(p.xp+Array.from({length:p.level-1},(_,i)=>R.xpNeed(i+1)).reduce((a,b)=>a+b,0),q.xp);}
+  assert.equal(a.energy,60);assert.equal(a.prepared,8);assert.equal(b.shards,2);assert.throws(()=>G.choose(r,a,seq,'prepare'));
+ }
+ assert.deepEqual(R.eventClearReward(2),{ore:3,insight:3,xp:36});assert.deepEqual(R.eventClearReward(14),{ore:4,insight:4,xp:60});assert.deepEqual(R.eventClearReward(26),{ore:5,insight:5,xp:84});
+ const r=setup(['monk','warden']);r.floor=2;r.phase='route';const view=G.view(r,r.players[0]);assert.match(view.options.find(o=>o.kind==='elite').reward,/希少以上/);assert.match(view.options.find(o=>o.kind==='event').reward,/鍛晶\+3/);
 });

@@ -47,7 +47,7 @@ test('HTTP v4.8 static rules and 3-player selected-target healer plan',async()=>
  server.listen(0,'127.0.0.1');await once(server,'listening');const base='http://127.0.0.1:'+server.address().port;
  const call=async body=>{const res=await fetch(base+'/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return {status:res.status,...await res.json()};};
  try{
-  const page=await fetch(base+'/');assert.equal(page.status,200);assert.match(await page.text(),/v4\.8\.0/);
+  const page=await fetch(base+'/');assert.equal(page.status,200);assert.match(await page.text(),/v4\.8\.1/);
   const script=await fetch(base+'/v48.js');assert.equal(script.status,200);assert.match(await script.text(),/ExpandAbyssward48/);
   const a=await call({action:'create',name:'Healer'}),room=a.state.id,b=await call({action:'join',name:'Tank',room}),c=await call({action:'join',name:'Mage',room});
   const req=(p,action,extra={})=>call({room,token:p.token,action,...extra});

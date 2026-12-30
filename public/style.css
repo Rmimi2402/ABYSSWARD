@@ -300,3 +300,6 @@ dialog{color:var(--ink);background:#142132;border:1px solid #526b7f;border-radiu
 .resource-meter.void .resource-pips span.filled{background:#b58ae5;border-color:#c8a4f8}
 .resource-meter.souls .resource-pips span.filled{background:#adb4dc;border-color:#d6dbf7}
 @media(max-width:800px){.composition-recommendations{grid-template-columns:1fr}.recommendation-card{padding:8px}}
+
+.badge.tactic{background:#203a53;color:#acdfff;border-color:#527ba1}
+.route-reward{margin:6px 0;padding:6px 8px;background:#1c3540;color:#b8dce3;border:1px solid #45616d;border-radius:6px;font-size:12px;line-height:1.45}

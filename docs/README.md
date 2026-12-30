@@ -1,6 +1,6 @@
-# ABYSSWARD v4.8.0 ゲームデータ集
+# ABYSSWARD v4.8.1 ゲームデータ集
 
-協力型ターン制ローグライクRPG「ABYSSWARD」の現行v4.8.0データリファレンス。GitHub上で各Markdownを閲覧できる。
+協力型ターン制ローグライクRPG「ABYSSWARD」の現行v4.8.1データリファレンス。GitHub上で各Markdownを閲覧できる。
 
 ## 目次
 
@@ -12,6 +12,7 @@
 | [遺物一覧](relics.md) | 全85種、レアリティ別・抽選確率・R1〜R3の効果 |
 | [成長・計算・用語](mechanics.md) | ランク強化、回復、盾、崩し、状態異常、才能、ステータスの意味 |
 | [戦闘仕様](combat-v46.md) | 複数行動・OVERBREAK・行動制限・ホストの待機スキップ |
+| [v4.8.1 挑発・イベント・精鋭報酬](balance-v481.md) | 挑発の戦術効果化、階層別イベント報酬、精鋭の報酬保証と選択肢 |
 | [v4.8.0 新職業・全職レビュー](balance-v480.md) | HP代償・選択治癒・血契吸収・魂片・編成相性の詳細 |
 | [v4.7.1 バランス](balance-v471.md) | 敵の威力曲線とスキルの差別化 |
 | [敵・味方の行動優先度一覧](enemy-priorities.md) | 敵の最速・最遅技、味方の最遅技一覧 |
@@ -63,4 +64,4 @@
 
 このフォルダ `docs/` を既存リポジトリのルートにコピーし、コミットする。既存のルートREADMEに `[ゲームデータ集](docs/README.md)` を追加すると、このページへ誘導できる。
 
-参照元：ABYSSWARD v4.8.0 の最終統合ルール、`engine.js`、`progression.js`（詳細は[計算ルール](mechanics.md)）。
+参照元：ABYSSWARD v4.8.1 の最終統合ルール、`engine.js`、`progression.js`（詳細は[計算ルール](mechanics.md)）。

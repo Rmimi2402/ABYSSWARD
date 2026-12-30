@@ -61,6 +61,10 @@ r = 現在のランク−1。R1のスキル固有値に対し、以下の規則�
 - 崩し補正の実効値：生値10まではそのまま、10超は10+⌈(生値−10)/2⌉。スキル基礎崩しに加算。連射では対象ごとに初回のみ崩しが入る。
 - BREAK中は被ダメ+25%、敵行動1回を阻止。追崩し（発生時の超過分も含む）が最大体勢耐性の60%（切り上げ・最低8）に達するとOVERBREAK：BREAK終了まで被ダメ+40%／生存味方全員E+10、BREAKを1T延長。1回のBREAKにつき1回、終了時リセット。
 
+## 挑発（Tierなし・戦術効果）
+
+挑発は弱体・有益効果解除の対象外。生存している挑発者に敵の単体・複数攻撃の1人分を向ける。全体攻撃・対象が既に挑発者の場合は変更しない。残りターン数が尽きると自然解除。戦術効果として青色表示。詳細は[v4.8.1の変更](balance-v481.md)。
+
 ## 状態効果（Tier 1〜7）
 
 | 状態 | 1Tierごとの効果 | T7時 |
@@ -140,4 +144,4 @@ r = 現在のランク−1。R1のスキル固有値に対し、以下の規則�
 
 ## 参照ソース
 
-ゲーム内データ・計算処理を参照。v4.8.0の統合ルール（`public/rules.js` と `public/expansion.js`、`public/rebalance.js`、`public/v4.js`、`public/v41.js`、`public/v42.js`、`public/v43.js`、`public/v44.js`、`public/v45.js`、`public/v46.js`、`public/v48.js`）、`engine.js`、`progression.js`。単純な旧定義ではなく、全更新を適用した最終エクスポートを使用。
+ゲーム内データ・計算処理を参照。v4.8.1の統合ルール（`public/rules.js` と `public/expansion.js`、`public/rebalance.js`、`public/v4.js`、`public/v41.js`、`public/v42.js`、`public/v43.js`、`public/v44.js`、`public/v45.js`、`public/v46.js`、`public/v48.js`）、`engine.js`、`progression.js`。単純な旧定義ではなく、全更新を適用した最終エクスポートを使用。
